@@ -1,0 +1,1 @@
+# Group Document Signing with Shamir Secret Sharing and ECDSA
