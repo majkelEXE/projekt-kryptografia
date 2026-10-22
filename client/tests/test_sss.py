@@ -49,6 +49,16 @@ def test_generate_coefficients_supports_constant_polynomial():
     assert generate_coefficients(secret=5, degree=0, q=17) == [5]
 
 
+def test_generate_coefficients_requires_nonzero_leading_coefficient(monkeypatch):
+    generated_values = iter([0, 3, 7])
+    monkeypatch.setattr(
+        "client.app.crypto.sss.randbelow",
+        lambda _: next(generated_values),
+    )
+
+    assert generate_coefficients(secret=5, degree=2, q=17) == [3, 7, 5]
+
+
 def test_evaluate_polynomial_returns_value_modulo_q():
     assert evaluate_polynomial([3, 7, 5], x=2, q=17) == 14
 
@@ -111,6 +121,13 @@ def test_reconstruct_secret_rejects_duplicate_x_coordinates():
         reconstruct_secret(shares)
 
 
+def test_reconstruct_secret_rejects_duplicate_shares():
+    share = Share(x=1, y=15, threshold=1, field=17, key_id="key")
+
+    with pytest.raises(ValueError, match="Shares must be unique"):
+        reconstruct_secret([share, share])
+
+
 def test_split_and_reconstruct_secret():
     shares = split_secret(
         secret=5,
@@ -147,3 +164,55 @@ def test_reconstruct_secret_requires_threshold_shares():
 
     with pytest.raises(ValueError, match="At least threshold shares"):
         reconstruct_secret(shares[:2])
+
+
+@pytest.mark.parametrize(
+    ("function", "args"),
+    [
+        (generate_shares, (0, 17)),
+        (split_secret, (5, 0, 3, 17, "key")),
+        (split_secret, (5, 4, 3, 17, "key")),
+    ],
+)
+def test_secret_sharing_rejects_invalid_counts(function, args):
+    with pytest.raises(ValueError):
+        function(*args)
+
+
+def test_split_secret_rejects_invalid_types():
+    with pytest.raises(TypeError, match="Secret must be an integer"):
+        split_secret("5", 3, 5, 17, "key")
+
+    with pytest.raises(TypeError, match="Key ID must be a string"):
+        split_secret(5, 3, 5, 17, 123)
+
+
+def test_split_secret_rejects_invalid_field():
+    with pytest.raises(ValueError, match="Field must be greater than 1"):
+        split_secret(1, 1, 1, 1, "key")
+
+
+def test_reconstruct_secret_rejects_incompatible_metadata():
+    shares = split_secret(5, 3, 3, 17, "key")
+    incompatible_share = Share(
+        x=shares[2].x,
+        y=shares[2].y,
+        threshold=2,
+        field=17,
+        key_id="key",
+    )
+
+    with pytest.raises(ValueError, match="matching metadata"):
+        reconstruct_secret([shares[0], shares[1], incompatible_share])
+
+
+@pytest.mark.parametrize(
+    "share",
+    [
+        Share(x=0, y=1, threshold=1, field=17, key_id="key"),
+        Share(x=1, y=17, threshold=1, field=17, key_id="key"),
+    ],
+)
+def test_reconstruct_secret_rejects_out_of_range_values(share):
+    with pytest.raises(ValueError, match="field range"):
+        reconstruct_secret([share])

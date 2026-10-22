@@ -4,6 +4,17 @@ from dataclasses import dataclass
 from secrets import randbelow
 
 
+def _require_int(value: object, name: str) -> None:
+    if type(value) is not int:
+        raise TypeError(f"{name} must be an integer.")
+
+
+def _validate_field(field: int) -> None:
+    _require_int(field, "Field")
+    if field <= 1:
+        raise ValueError("Field must be greater than 1.")
+
+
 @dataclass(frozen=True)
 class Share:
     """A Shamir share and the metadata required to validate it."""
@@ -16,6 +27,8 @@ class Share:
 
 # Field operations
 def inverse(a: int, q: int) -> int:
+    _require_int(a, "Value")
+    _validate_field(q)
     if a % q == 0:
         raise ValueError("Zero has no multiplicative inverse")
     return pow(a, -1, q)
@@ -27,12 +40,23 @@ def division(a: int, b: int, q: int) -> int:
 
 # Polynomial operations
 def generate_coefficients(secret: int, degree: int, q: int) -> list[int]:
+    _require_int(secret, "Secret")
+    _require_int(degree, "Degree")
+    _validate_field(q)
     if not 0 <= secret < q:
         raise ValueError("Secret must be in the range [0, q).")
     if degree < 0:
         raise ValueError("Degree must be nonnegative.")
 
-    random_coefficients = [randbelow(q) for _ in range(degree)]
+    random_coefficients: list[int] = []
+    if degree:
+        leading_coefficient = randbelow(q)
+        while leading_coefficient == 0:
+            leading_coefficient = randbelow(q)
+        random_coefficients = [
+            leading_coefficient,
+            *(randbelow(q) for _ in range(degree - 1)),
+        ]
     return [*random_coefficients, secret]
 
 
@@ -40,6 +64,8 @@ def evaluate_polynomial(
     coefficients: list[int], x: int, q: int
 ) -> int:
     """Evaluate a polynomial using Horner's method."""
+    _require_int(x, "X coordinate")
+    _validate_field(q)
     result = 0
     for coefficient in coefficients:
         result = (result * x + coefficient) % q
@@ -48,6 +74,13 @@ def evaluate_polynomial(
 
 # Shares
 def generate_shares(number_of_shares: int, q: int) -> list[int]:
+    _require_int(number_of_shares, "Number of shares")
+    _validate_field(q)
+    if number_of_shares <= 0:
+        raise ValueError("Number of shares must be bigger than 0.")
+    if number_of_shares > q - 1:
+        raise ValueError("Number of shares must be smaller than q.")
+
     x_values: set[int] = set()
     while len(x_values) < number_of_shares:
         x_values.add(randbelow(q - 1) + 1)
@@ -68,12 +101,17 @@ def split_secret(
     key_id: str,
 ) -> list[Share]:
     """Split a secret into Shamir shares."""
+    _require_int(threshold, "Threshold")
+    _require_int(share_count, "Share count")
+    _validate_field(field)
     if threshold < 1 or threshold > share_count:
         raise ValueError("Threshold must be between 1 and share count.")
     if share_count >= field:
         raise ValueError("Share count must be smaller than field.")
     if share_count <= 0:
         raise ValueError("Number of shares must be bigger than 0.")
+    if not isinstance(key_id, str):
+        raise TypeError("Key ID must be a string.")
     if not key_id:
         raise ValueError("Key ID must not be empty.")
 
@@ -88,10 +126,29 @@ def split_secret(
 
 def reconstruct_secret(shares: list[Share]) -> int:
     """Reconstruct a secret from a sufficient set of compatible shares."""
+    if not isinstance(shares, list):
+        raise TypeError("Shares must be provided as a list.")
     if not shares:
         raise ValueError("At least one share is required.")
+    if any(not isinstance(share, Share) for share in shares):
+        raise TypeError("Shares must contain Share objects.")
+    if len(set(shares)) != len(shares):
+        raise ValueError("Shares must be unique.")
 
     first_share = shares[0]
+    _require_int(first_share.threshold, "Threshold")
+    _validate_field(first_share.field)
+    if first_share.threshold < 1:
+        raise ValueError("Threshold must be at least 1.")
+    if not isinstance(first_share.key_id, str) or not first_share.key_id:
+        raise ValueError("Key ID must not be empty.")
+    for share in shares:
+        _require_int(share.x, "X coordinate")
+        _require_int(share.y, "Y value")
+        _require_int(share.threshold, "Threshold")
+        _validate_field(share.field)
+        if not isinstance(share.key_id, str) or not share.key_id:
+            raise ValueError("Key ID must not be empty.")
     if len(shares) < first_share.threshold:
         raise ValueError("At least threshold shares are required.")
     if any(

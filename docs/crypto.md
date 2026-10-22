@@ -151,6 +151,11 @@ The function requires at least `threshold` shares and rejects shares with
 different thresholds, fields, key identifiers, invalid coordinates, or
 duplicate `x` values.
 
+Invalid argument types raise `TypeError`. Values with valid types but invalid
+ranges or incompatible metadata raise `ValueError`. In particular, splitting
+rejects invalid thresholds, share counts, fields, secrets, and empty key IDs;
+reconstruction rejects fewer than `threshold` shares and non-`Share` inputs.
+
 ## Tests
 
 ### Key generation, conversion, and validation tests
