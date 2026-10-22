@@ -43,8 +43,8 @@ def generate_coefficients(secret: int, degree: int, q: int) -> list[int]:
     _require_int(secret, "Secret")
     _require_int(degree, "Degree")
     _validate_field(q)
-    if not 0 <= secret < q:
-        raise ValueError("Secret must be in the range [0, q).")
+    if not 1 <= secret < q:
+        raise ValueError("Secret must be in the range [1, q).")
     if degree < 0:
         raise ValueError("Degree must be nonnegative.")
 

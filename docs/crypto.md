@@ -52,6 +52,31 @@ private_key_to_value(
 
 **Security:** The integer is secret thus cannot be exposed. The SSS field must represent it without truncation.
 
+### `public_key_to_fingerprint`
+
+Creates the `key_id` used in SSS share metadata from an ECDSA public key.
+
+```python
+public_key_to_fingerprint(
+    public_key: ec.EllipticCurvePublicKey,
+) -> str
+```
+
+| Parameter | Type | Description |
+| --- | --- | --- |
+| `public_key` | `ec.EllipticCurvePublicKey` | Public key associated with the private scalar being split. |
+
+**Returns:** A lowercase hexadecimal SHA-256 fingerprint of the public key's
+curve name and canonical compressed X9.62 point representation. Including the
+curve name prevents the same point encoding on different curves from sharing a
+`key_id`.
+
+**Errors:** Raises `TypeError` when `public_key` is not an ECDSA public key.
+
+**Security:** The fingerprint identifies the public key without exposing the
+private scalar. Use a trusted public key when creating and validating share
+metadata.
+
 ### `int_to_private_key`
 
 Restores a private key from an integer scalar and the specified curve.
@@ -147,14 +172,21 @@ Reconstructs a secret from compatible shares:
 reconstruct_secret(shares: list[Share]) -> int
 ```
 
-The function requires at least `threshold` shares and rejects shares with
-different thresholds, fields, key identifiers, invalid coordinates, or
-duplicate `x` values.
+The function:
+
+- requires at least `threshold` shares;
+- rejects shares with different thresholds, fields, or key identifiers;
+- rejects invalid coordinates and values outside the field range;
+- rejects duplicate complete shares;
+- rejects repeated `x` coordinates.
 
 Invalid argument types raise `TypeError`. Values with valid types but invalid
-ranges or incompatible metadata raise `ValueError`. In particular, splitting
-rejects invalid thresholds, share counts, fields, secrets, and empty key IDs;
-reconstruction rejects fewer than `threshold` shares and non-`Share` inputs.
+ranges or incompatible metadata raise `ValueError`. In particular:
+
+- splitting rejects invalid thresholds, share counts, fields, secrets, and
+  empty key IDs; secrets must be in the range `[1, field)`;
+- reconstruction rejects fewer than `threshold` shares and non-`Share` inputs;
+- nonconstant polynomials use a nonzero leading coefficient;
 
 ## Tests
 
@@ -178,8 +210,6 @@ They cover:
 - Share metadata - storing `k`, `n`, curve and key info in shares
 
 ## TODO
-
-- Public-key fingerprint generation for `key_id`
 
 ## Issues
 

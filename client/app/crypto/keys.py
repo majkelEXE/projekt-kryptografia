@@ -1,6 +1,9 @@
 """Generate ECDSA key pair"""
 
+from hashlib import sha256
+
 from cryptography.hazmat.primitives.asymmetric import ec
+from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 
 
 def generate_key_pair(
@@ -16,6 +19,21 @@ def private_key_to_value(
 ) -> int:
     """Convert a private key object to an integer."""
     return private_key.private_numbers().private_value
+
+
+def public_key_to_fingerprint(
+    public_key: ec.EllipticCurvePublicKey,
+) -> str:
+    """Return a stable SHA-256 fingerprint of an ECDSA public key."""
+    if not isinstance(public_key, ec.EllipticCurvePublicKey):
+        raise TypeError("Public key must be an ECDSA public key.")
+
+    public_key_bytes = public_key.public_bytes(
+        encoding=Encoding.X962,
+        format=PublicFormat.UncompressedPoint,
+    )
+    fingerprint_input = public_key.curve.name.encode("ascii") + b":" + public_key_bytes
+    return sha256(fingerprint_input).hexdigest()
 
 
 def int_to_private_key(

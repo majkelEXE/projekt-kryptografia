@@ -7,6 +7,7 @@ from client.app.crypto.keys import (
     generate_key_pair,
     int_to_private_key,
     private_key_to_value,
+    public_key_to_fingerprint,
     validate_private_key,
 )
 
@@ -48,6 +49,42 @@ def test_private_key_to_value_returns_known_scalar(curve):
     private_key = ec.derive_private_key(67, curve)
 
     assert private_key_to_value(private_key) == 67
+
+
+@pytest.mark.parametrize("curve", [ec.SECP256R1(), ec.SECP384R1(), ec.SECP521R1()])
+def test_public_key_to_fingerprint_is_stable_for_same_key(curve):
+    private_key = ec.derive_private_key(67, curve)
+    public_key = private_key.public_key()
+
+    fingerprint = public_key_to_fingerprint(public_key)
+
+    assert fingerprint == public_key_to_fingerprint(public_key)
+    assert len(fingerprint) == 64
+    assert fingerprint == fingerprint.lower()
+
+
+def test_public_key_to_fingerprint_distinguishes_keys():
+    first_public_key = ec.derive_private_key(67, ec.SECP256R1()).public_key()
+    second_public_key = ec.derive_private_key(69, ec.SECP256R1()).public_key()
+
+    assert public_key_to_fingerprint(first_public_key) != public_key_to_fingerprint(
+        second_public_key
+    )
+
+
+def test_public_key_to_fingerprint_includes_curve_identity():
+    p256_public_key = ec.derive_private_key(67, ec.SECP256R1()).public_key()
+    p384_public_key = ec.derive_private_key(67, ec.SECP384R1()).public_key()
+
+    assert public_key_to_fingerprint(p256_public_key) != public_key_to_fingerprint(
+        p384_public_key
+    )
+
+
+@pytest.mark.parametrize("public_key", [None, "public key", 67])
+def test_public_key_to_fingerprint_rejects_invalid_types(public_key):
+    with pytest.raises(TypeError, match="ECDSA public key"):
+        public_key_to_fingerprint(public_key)
 
 
 def test_int_to_private_key_defaults_to_p256():

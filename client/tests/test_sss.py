@@ -38,7 +38,10 @@ def test_generate_coefficients_keeps_secret_as_constant_term(monkeypatch):
 
 
 def test_generate_coefficients_rejects_invalid_arguments():
-    with pytest.raises(ValueError, match=r"Secret must be in the range \[0, q\)"):
+    with pytest.raises(ValueError, match=r"Secret must be in the range \[1, q\)"):
+        generate_coefficients(secret=0, degree=2, q=17)
+
+    with pytest.raises(ValueError, match=r"Secret must be in the range \[1, q\)"):
         generate_coefficients(secret=17, degree=2, q=17)
 
     with pytest.raises(ValueError, match="Degree must be nonnegative"):
