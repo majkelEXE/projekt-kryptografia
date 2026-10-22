@@ -1,13 +1,15 @@
 import pytest
 
 from client.app.crypto.sss import (
+    Share,
     calculate_points,
-    calculate_secret,
     division,
     evaluate_polynomial,
     generate_coefficients,
     generate_shares,
     inverse,
+    reconstruct_secret,
+    split_secret,
 )
 
 
@@ -39,8 +41,12 @@ def test_generate_coefficients_rejects_invalid_arguments():
     with pytest.raises(ValueError, match=r"Secret must be in the range \[0, q\)"):
         generate_coefficients(secret=17, degree=2, q=17)
 
-    with pytest.raises(ValueError, match="Degree must be at least 1"):
-        generate_coefficients(secret=5, degree=0, q=17)
+    with pytest.raises(ValueError, match="Degree must be nonnegative"):
+        generate_coefficients(secret=5, degree=-1, q=17)
+
+
+def test_generate_coefficients_supports_constant_polynomial():
+    assert generate_coefficients(secret=5, degree=0, q=17) == [5]
 
 
 def test_evaluate_polynomial_returns_value_modulo_q():
@@ -48,21 +54,17 @@ def test_evaluate_polynomial_returns_value_modulo_q():
 
 
 def test_generate_shares_returns_unique_nonzero_x_values(monkeypatch):
-    generated_values = iter([0, 2, 2, 4, 7])
+    generated_values = iter([0, 2, 2, 4])
     monkeypatch.setattr(
         "client.app.crypto.sss.randbelow",
-        lambda q: next(generated_values),
+        lambda _: next(generated_values),
     )
+    shares = generate_shares(number_of_shares=3, q=17)
 
-    assert generate_shares(number_of_shares=3, q=17) == [1, 3, 5]
-
-
-def test_generate_shares_rejects_invalid_number_of_shares():
-    with pytest.raises(ValueError, match="bigger than 0"):
-        generate_shares(number_of_shares=0, q=17)
-
-    with pytest.raises(ValueError, match="smaller than q"):
-        generate_shares(number_of_shares=17, q=17)
+    assert len(shares) == 3
+    assert len(set(shares)) == 3
+    assert all(1 <= x < 17 for x in shares)
+    assert set(shares) == {1, 3, 5}
 
 
 def test_calculate_points_returns_x_and_y_pairs():
@@ -73,25 +75,75 @@ def test_calculate_points_returns_x_and_y_pairs():
     ]
 
 
-def test_calculate_secret_reconstructs_constant_term():
-    points = [(1, 15), (2, 14), (3, 2)]
+def test_reconstruct_secret_reconstructs_constant_term():
+    shares = [
+        Share(x=1, y=15, threshold=3, field=17, key_id="key"),
+        Share(x=2, y=14, threshold=3, field=17, key_id="key"),
+        Share(x=3, y=2, threshold=3, field=17, key_id="key"),
+    ]
 
-    assert calculate_secret(points, q=17) == 5
+    assert reconstruct_secret(shares) == 5
 
 
-def test_calculate_secret_reconstructs_secret_from_generated_points():
+def test_reconstruct_secret_reconstructs_secret_from_generated_points():
     coefficients = [8, 4, 12, 9]
-    points = calculate_points([1, 2, 4, 5], coefficients, q=17)
+    shares = [
+        Share(x=x, y=y, threshold=4, field=17, key_id="key")
+        for x, y in calculate_points([1, 2, 4, 5], coefficients, q=17)
+    ]
 
-    assert calculate_secret(points, q=17) == 9
+    assert reconstruct_secret(shares) == 9
 
 
-def test_calculate_secret_rejects_empty_points():
+def test_reconstruct_secret_rejects_empty_shares():
     with pytest.raises(ValueError, match="At least one share is required"):
-        calculate_secret([], q=17)
+        reconstruct_secret([])
 
 
-def test_calculate_secret_rejects_duplicate_x_coordinates():
+def test_reconstruct_secret_rejects_duplicate_x_coordinates():
+    shares = [
+        Share(x=1, y=15, threshold=3, field=17, key_id="key"),
+        Share(x=1, y=14, threshold=3, field=17, key_id="key"),
+        Share(x=3, y=2, threshold=3, field=17, key_id="key"),
+    ]
+
     with pytest.raises(ValueError, match="distinct x coordinates"):
-        calculate_secret([(1, 15), (1, 14), (3, 2)], q=17)
+        reconstruct_secret(shares)
 
+
+def test_split_and_reconstruct_secret():
+    shares = split_secret(
+        secret=5,
+        threshold=3,
+        share_count=5,
+        field=17,
+        key_id="key",
+    )
+
+    assert len(shares) == 5
+    assert reconstruct_secret(shares[:3]) == 5
+
+
+def test_split_and_reconstruct_secret_supports_threshold_one():
+    shares = split_secret(
+        secret=5,
+        threshold=1,
+        share_count=3,
+        field=17,
+        key_id="key",
+    )
+
+    assert reconstruct_secret(shares[:1]) == 5
+
+
+def test_reconstruct_secret_requires_threshold_shares():
+    shares = split_secret(
+        secret=5,
+        threshold=3,
+        share_count=5,
+        field=17,
+        key_id="key",
+    )
+
+    with pytest.raises(ValueError, match="At least threshold shares"):
+        reconstruct_secret(shares[:2])

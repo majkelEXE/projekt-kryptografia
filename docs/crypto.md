@@ -107,7 +107,49 @@ detects an incorrect reconstruction but does not identify what went wrong.
 
 ## SSS functions
 
-TODO
+### `Share`
+
+Each share is represented by an immutable `Share` object containing:
+
+| Field | Description |
+| --- | --- |
+| `x` | Non-zero coordinate identifying the share. |
+| `y` | Polynomial value at `x`. |
+| `threshold` | Minimum number of shares required for reconstruction. |
+| `field` | Finite-field modulus used for all calculations. |
+| `key_id` | Identifier of the associated public-key fingerprint. |
+
+The total number of generated shares is an input to splitting and is not
+stored in each share.
+
+### `split_secret`
+
+Splits a secret into shares:
+
+```python
+split_secret(
+    secret: int,
+    threshold: int,
+    share_count: int,
+    field: int,
+    key_id: str,
+) -> list[Share]
+```
+
+The polynomial degree is `threshold - 1`. A threshold of `1` is supported
+using a constant polynomial.
+
+### `reconstruct_secret`
+
+Reconstructs a secret from compatible shares:
+
+```python
+reconstruct_secret(shares: list[Share]) -> int
+```
+
+The function requires at least `threshold` shares and rejects shares with
+different thresholds, fields, key identifiers, invalid coordinates, or
+duplicate `x` values.
 
 ## Tests
 
@@ -132,14 +174,10 @@ They cover:
 
 ## TODO
 
-- Invalid share handling (share metadata?)
-- A single SSS interface taking `secret`, `k`, `n` and returning shares + taking shares and returning secret
-- `1 <= k <= n` validation
+- Public-key fingerprint generation for `key_id`
 
 ## Issues
 
 - No app configuration for SSS prime field or curve
-- No `1 <= k <= n` validation
-- No `k = 1` support
-- No `x`, `y` validation in `calculate_points()` and `calculate_secret()`
-- No share number validation (if reconstruction requires `k`, supplying fewer than `k` shares should raise an error)
+- No application configuration for the SSS field or ECDSA curve
+- `calculate_points()` does not yet validate input coordinates
