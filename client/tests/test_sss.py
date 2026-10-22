@@ -94,3 +94,4 @@ def test_calculate_secret_rejects_empty_points():
 def test_calculate_secret_rejects_duplicate_x_coordinates():
     with pytest.raises(ValueError, match="distinct x coordinates"):
         calculate_secret([(1, 15), (1, 14), (3, 2)], q=17)
+
