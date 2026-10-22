@@ -3,7 +3,7 @@
 import pytest
 from cryptography.hazmat.primitives.asymmetric import ec
 
-from app.crypto.keys import generate_key_pair
+from app.crypto.keys import generate_key_pair, private_key_to_value
 
 
 def test_default_curve_is_p256():
@@ -28,3 +28,11 @@ def test_each_call_generates_a_new_key_pair():
 
     assert first_private.private_numbers() != second_private.private_numbers()
     assert first_public.public_numbers() != second_public.public_numbers()
+
+
+def test_private_key_to_value_returns_private_value():
+    private_key, _ = generate_key_pair()
+
+    assert private_key_to_value(private_key) == (
+        private_key.private_numbers().private_value
+    )
