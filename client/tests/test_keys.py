@@ -3,7 +3,7 @@
 import pytest
 from cryptography.hazmat.primitives.asymmetric import ec
 
-from app.crypto.keys import generate_key_pair, private_key_to_value
+from client.app.crypto.keys import generate_key_pair, private_key_to_value
 
 
 def test_default_curve_is_p256():

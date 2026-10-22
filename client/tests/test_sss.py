@@ -1,6 +1,6 @@
 import pytest
 
-from shamir.tmp import (
+from client.app.crypto.sss import (
     calculate_points,
     calculate_secret,
     division,
@@ -28,7 +28,7 @@ def test_division_uses_modular_inverse():
 def test_generate_coefficients_keeps_secret_as_constant_term(monkeypatch):
     generated_values = iter([3, 7])
     monkeypatch.setattr(
-        "shamir.tmp.randbelow",
+        "client.app.crypto.sss.randbelow",
         lambda q: next(generated_values),
     )
 
@@ -50,7 +50,7 @@ def test_evaluate_polynomial_returns_value_modulo_q():
 def test_generate_shares_returns_unique_nonzero_x_values(monkeypatch):
     generated_values = iter([0, 2, 2, 4, 7])
     monkeypatch.setattr(
-        "shamir.tmp.randbelow",
+        "client.app.crypto.sss.randbelow",
         lambda q: next(generated_values),
     )
 
