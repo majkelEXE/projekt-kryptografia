@@ -52,6 +52,23 @@ private_key_to_value(
 
 **Security:** The integer is secret thus cannot be exposed. The SSS field must represent it without truncation.
 
+### `field_for_curve`
+
+Returns the SSS field modulus matching a supported ECDSA curve.
+
+```python
+field_for_curve(
+    curve: ec.EllipticCurve,
+) -> int
+```
+
+The helper currently supports P-256, P-384, and P-521. It returns the
+corresponding curve group order, which is a prime modulus large enough to
+represent every valid private scalar for that curve.
+
+**Errors:** Raises `TypeError` for a non-elliptic-curve argument and
+`ValueError` for an unsupported curve.
+
 ### `public_key_to_fingerprint`
 
 Creates the `key_id` used in SSS share metadata from an ECDSA public key.
@@ -67,7 +84,7 @@ public_key_to_fingerprint(
 | `public_key` | `ec.EllipticCurvePublicKey` | Public key associated with the private scalar being split. |
 
 **Returns:** A lowercase hexadecimal SHA-256 fingerprint of the public key's
-curve name and canonical compressed X9.62 point representation. Including the
+curve name and canonical uncompressed X9.62 point representation. Including the
 curve name prevents the same point encoding on different curves from sharing a
 `key_id`.
 
@@ -204,15 +221,39 @@ They cover:
 - Acceptance of reconstructed keys matching the expected public key.
 - Rejection of unrelated keys and mismatched curves.
 
-## Open decisions
+## Open discussion
 
-- How to ensure that the public key is trusted?
-- Share metadata - storing `k`, `n`, curve and key info in shares
+- The public key used to create and validate shares must come from a trusted
+  application source; the trust mechanism is outside the cryptographic helper.
+- `field_for_curve()` centralizes the SSS field selection for supported ECDSA
+  curves. The caller must use the same curve when restoring the private key.
+- Share metadata currently stores `threshold`, `field`, and a public-key
+  fingerprint as `key_id`, together with the share point coordinates `x` and
+  `y`. The total share count and curve are supplied by the surrounding
+  application rather than stored in each share.
 
 ## TODO
 
 ## Issues
 
-- No app configuration for SSS prime field or curve
-- No application configuration for the SSS field or ECDSA curve
-- `calculate_points()` does not yet validate input coordinates
+- The application still needs to pass `field_for_curve(curve)` into
+  `split_secret()` and retain the curve used for reconstruction.
+
+  Example of the current application-level flow:
+
+  ```python
+  curve = ec.SECP256R1()
+  private_key, public_key = generate_key_pair(curve)
+
+  shares = split_secret(
+      secret=private_key_to_value(private_key),
+      threshold=2,
+      share_count=3,
+      field=field_for_curve(curve),
+      key_id=public_key_to_fingerprint(public_key),
+  )
+
+  reconstructed_secret = reconstruct_secret(shares[:2])
+  restored_key = int_to_private_key(reconstructed_secret, curve=curve)
+  validate_private_key(restored_key, public_key)
+  ```

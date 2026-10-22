@@ -90,6 +90,23 @@ def generate_shares(number_of_shares: int, q: int) -> list[int]:
 def calculate_points(
     arr_of_x: list[int], coefficients: list[int], q: int
 ) -> list[tuple[int, int]]:
+    if not isinstance(arr_of_x, list):
+        raise TypeError("X coordinates must be provided as a list.")
+    if not isinstance(coefficients, list):
+        raise TypeError("Coefficients must be provided as a list.")
+    _validate_field(q)
+    if not coefficients:
+        raise ValueError("Coefficients must not be empty.")
+    if any(type(x) is not int for x in arr_of_x):
+        raise TypeError("X coordinates must be integers.")
+    if any(type(coefficient) is not int for coefficient in coefficients):
+        raise TypeError("Coefficients must be integers.")
+    if any(not 1 <= x < q for x in arr_of_x):
+        raise ValueError("X coordinates must be in the field range.")
+    if any(not 0 <= coefficient < q for coefficient in coefficients):
+        raise ValueError("Coefficients must be in the field range.")
+    if len(set(arr_of_x)) != len(arr_of_x):
+        raise ValueError("X coordinates must be distinct.")
     return [(x, evaluate_polynomial(coefficients, x, q)) for x in arr_of_x]
 
 

@@ -4,6 +4,7 @@ import pytest
 from cryptography.hazmat.primitives.asymmetric import ec
 
 from client.app.crypto.keys import (
+    field_for_curve,
     generate_key_pair,
     int_to_private_key,
     private_key_to_value,
@@ -49,6 +50,49 @@ def test_private_key_to_value_returns_known_scalar(curve):
     private_key = ec.derive_private_key(67, curve)
 
     assert private_key_to_value(private_key) == 67
+
+
+@pytest.mark.parametrize(
+    ("curve", "expected_field"),
+    [
+        (
+            ec.SECP256R1(),
+            int(
+                "FFFFFFFF00000000FFFFFFFFFFFFFFFFBCE6FAADA7179E84F3B9CAC2FC632551",
+                16,
+            ),
+        ),
+        (
+            ec.SECP384R1(),
+            int(
+                "FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFC7634D81F4372DDF"
+                "581A0DB248B0A77AECEC196ACCC52973",
+                16,
+            ),
+        ),
+        (
+            ec.SECP521R1(),
+            int(
+                "1FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF"
+                "FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF",
+                16,
+            ),
+        ),
+    ],
+)
+def test_field_for_curve_returns_matching_group_order(curve, expected_field):
+    assert field_for_curve(curve) == expected_field
+
+
+def test_field_for_curve_rejects_unsupported_curve():
+    with pytest.raises(ValueError, match="Unsupported elliptic curve"):
+        field_for_curve(ec.BrainpoolP256R1())
+
+
+@pytest.mark.parametrize("curve", [None, "secp256r1", 256])
+def test_field_for_curve_rejects_invalid_types(curve):
+    with pytest.raises(TypeError, match="elliptic curve"):
+        field_for_curve(curve)
 
 
 @pytest.mark.parametrize("curve", [ec.SECP256R1(), ec.SECP384R1(), ec.SECP521R1()])

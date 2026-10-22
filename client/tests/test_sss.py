@@ -88,6 +88,39 @@ def test_calculate_points_returns_x_and_y_pairs():
     ]
 
 
+def test_calculate_points_rejects_invalid_coordinates():
+    with pytest.raises(ValueError, match="field range"):
+        calculate_points([0], [5], q=17)
+
+    with pytest.raises(ValueError, match="field range"):
+        calculate_points([17], [5], q=17)
+
+    with pytest.raises(ValueError, match="distinct"):
+        calculate_points([1, 1], [5], q=17)
+
+
+def test_calculate_points_rejects_invalid_coefficients():
+    with pytest.raises(ValueError, match="Coefficients must not be empty"):
+        calculate_points([1], [], q=17)
+
+    with pytest.raises(ValueError, match="field range"):
+        calculate_points([1], [17], q=17)
+
+
+@pytest.mark.parametrize(
+    ("arr_of_x", "coefficients", "q"),
+    [
+        (None, [5], 17),
+        ([1], None, 17),
+        (["1"], [5], 17),
+        ([1], ["5"], 17),
+    ],
+)
+def test_calculate_points_rejects_invalid_types(arr_of_x, coefficients, q):
+    with pytest.raises(TypeError):
+        calculate_points(arr_of_x, coefficients, q)
+
+
 def test_reconstruct_secret_reconstructs_constant_term():
     shares = [
         Share(x=1, y=15, threshold=3, field=17, key_id="key"),

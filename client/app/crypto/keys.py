@@ -6,6 +6,24 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 
 
+_CURVE_FIELDS = {
+    "secp256r1": int(
+        "FFFFFFFF00000000FFFFFFFFFFFFFFFFBCE6FAADA7179E84F3B9CAC2FC632551",
+        16,
+    ),
+    "secp384r1": int(
+        "FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFC7634D81F4372DDF"
+        "581A0DB248B0A77AECEC196ACCC52973",
+        16,
+    ),
+    "secp521r1": int(
+        "1FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF"
+        "FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF",
+        16,
+    ),
+}
+
+
 def generate_key_pair(
     curve: ec.EllipticCurve = ec.SECP256R1(),
 ) -> tuple[ec.EllipticCurvePrivateKey, ec.EllipticCurvePublicKey]:
@@ -19,6 +37,16 @@ def private_key_to_value(
 ) -> int:
     """Convert a private key object to an integer."""
     return private_key.private_numbers().private_value
+
+
+def field_for_curve(curve: ec.EllipticCurve) -> int:
+    """Return the SSS field modulus matching a supported ECDSA curve."""
+    if not isinstance(curve, ec.EllipticCurve):
+        raise TypeError("Curve must be an elliptic curve.")
+    try:
+        return _CURVE_FIELDS[curve.name]
+    except KeyError as error:
+        raise ValueError(f"Unsupported elliptic curve: {curve.name}.") from error
 
 
 def public_key_to_fingerprint(
