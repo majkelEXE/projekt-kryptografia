@@ -14,6 +14,7 @@ from client.app.crypto.keys import (
 from client.app.crypto.signatures import sign, verify
 from client.app.crypto.sss import reconstruct_secret, split_secret
 from client.app.storage.documents import read_document
+from client.app.storage.keys import export_public_key
 from client.app.storage.signatures import export_signature
 
 
@@ -30,6 +31,11 @@ def main() -> None:
         "--signature-output",
         type=Path,
         help="Export the detached DER signature to a new file (no overwrite).",
+    )
+    parser.add_argument(
+        "--public-key-output",
+        type=Path,
+        help="Export the public key to a new PEM file (no overwrite).",
     )
     args = parser.parse_args()
     try:
@@ -78,6 +84,13 @@ def main() -> None:
         except OSError as error:
             parser.exit(1, f"Could not export signature: {error}\n")
         print(f"DER signature exported to: {args.signature_output}")
+
+    if args.public_key_output is not None:
+        try:
+            export_public_key(args.public_key_output, public_key)
+        except OSError as error:
+            parser.exit(1, f"Could not export public key: {error}\n")
+        print(f"PEM public key exported to: {args.public_key_output}")
 
 
 if __name__ == "__main__":

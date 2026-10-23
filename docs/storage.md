@@ -2,8 +2,8 @@
 
 ## Scope
 
-Reading local documents as bytes for signing and signature verification, and
-exporting detached DER-encoded ECDSA signatures.
+Reading local documents as bytes for signing and signature verification,
+exporting detached DER-encoded ECDSA signatures and PEM-encoded public keys.
 
 ## Current implementation
 
@@ -14,6 +14,7 @@ exporting detached DER-encoded ECDSA signatures.
 - DER encoding checked before creating the signature file
 - existing output files never overwritten
 - signature files contain only DER signature bytes
+- public keys exported as PEM using SubjectPublicKeyInfo, including curve information
 
 ## Document functions
 
@@ -69,10 +70,43 @@ errors propagate. Unsupported path types raise `TypeError`.
 
 **Security:** DER validation only checks the encoding, not if the signature is valid.
 
+## Key functions
+
+### `export_public_key`
+
+Exports an ECDSA public key to a new PEM file using `client.app.storage.keys`.
+
+```python
+export_public_key(
+    path: str | PathLike[str],
+    public_key: ec.EllipticCurvePublicKey,
+) -> None
+```
+
+| Parameter | Type | Description |
+| --- | --- | --- |
+| `path` | `str` or `PathLike[str]` | Destination for the public key, for example `public.pem`. |
+| `public_key` | `ec.EllipticCurvePublicKey` | Public key corresponding to the signing private key. |
+
+**Input constraints:** The destination must not exist and its parent directory
+must already exist.
+
+**Returns:** `None`. Writes a PEM-encoded SubjectPublicKeyInfo public key,
+including curve information, with the `BEGIN PUBLIC KEY` header. The private
+scalar is not included.
+
+**Errors:** Raises `TypeError` when `public_key` is not an ECDSA public key,
+including when a private key is supplied. Existing destinations raise
+`FileExistsError`; other filesystem errors propagate. Unsupported path types
+raise `TypeError`.
+
+**Security:** Public keys can be shared, but their origin must be trusted before
+verification. Exporting a key does not authenticate its owner.
+
 ## Tests
 
 The storage tests cover reading documents without changing their content and
-exporting signatures that remain usable after reloading from disk.
+exporting signatures and public keys that remain usable after reloading from disk.
 
 ### Document reading tests
 
@@ -93,10 +127,25 @@ exporting signatures that remain usable after reloading from disk.
 - non-bytes signature rejected before file creation
 - missing parent directory raises `FileNotFoundError`
 
+### Public-key export tests
+
+- string and `Path` output paths supported
+- P-256, P-384 and P-521 public keys preserved after PEM export and reload
+- public-key fingerprint preserved after export and reload
+- reloaded public key verifies the signature and rejects a modified document
+- existing output file rejected and its contents preserved
+- invalid public-key types and private keys rejected before file creation
+- missing parent directory raises `FileNotFoundError`
+- demo exports a matching signature and public key usable in a later process
+
 ## Open discussion
 
 - Signature files contain only the detached DER signature. The document, trusted
   public key and ECDSA/SHA-256 algorithm contract are supplied separately.
-- Public-key export/import for verification in a later session is not implemented yet.
+- PEM public keys can be reloaded using the library's `load_pem_public_key()`.
+  A dedicated import function and verification CLI are not implemented yet.
+- The demo generates a new key on every run. Export the signature and public key
+  together using `--signature-output` and `--public-key-output`.
+- Demo exports are independent; a later failure does not remove an earlier export.
 - Document size limits and signing-request bindings remain the responsibility of
   the calling application.
