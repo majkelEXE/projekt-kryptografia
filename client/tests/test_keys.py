@@ -29,6 +29,18 @@ def test_generated_keys_use_requested_curve_and_form_a_pair(curve):
     assert public_key.public_numbers() == private_key.public_key().public_numbers()
 
 
+@pytest.mark.parametrize("curve", [ec.BrainpoolP256R1(), ec.SECP256K1()])
+def test_generate_key_pair_rejects_unsupported_curve(curve):
+    with pytest.raises(ValueError, match="Unsupported elliptic curve"):
+        generate_key_pair(curve)
+
+
+@pytest.mark.parametrize("curve", [None, "secp256r1", 256, ec.SECP256R1])
+def test_generate_key_pair_rejects_invalid_types(curve):
+    with pytest.raises(TypeError, match="elliptic curve"):
+        generate_key_pair(curve)
+
+
 def test_each_call_generates_a_new_key_pair():
     first_private, first_public = generate_key_pair()
     second_private, second_public = generate_key_pair()
@@ -52,36 +64,9 @@ def test_private_key_to_value_returns_known_scalar(curve):
     assert private_key_to_value(private_key) == 67
 
 
-@pytest.mark.parametrize(
-    ("curve", "expected_field"),
-    [
-        (
-            ec.SECP256R1(),
-            int(
-                "FFFFFFFF00000000FFFFFFFFFFFFFFFFBCE6FAADA7179E84F3B9CAC2FC632551",
-                16,
-            ),
-        ),
-        (
-            ec.SECP384R1(),
-            int(
-                "FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFC7634D81F4372DDF"
-                "581A0DB248B0A77AECEC196ACCC52973",
-                16,
-            ),
-        ),
-        (
-            ec.SECP521R1(),
-            int(
-                "1FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF"
-                "FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF",
-                16,
-            ),
-        ),
-    ],
-)
-def test_field_for_curve_returns_matching_group_order(curve, expected_field):
-    assert field_for_curve(curve) == expected_field
+@pytest.mark.parametrize("curve", [ec.SECP256R1(), ec.SECP384R1(), ec.SECP521R1()])
+def test_field_for_curve_returns_matching_group_order(curve):
+    assert field_for_curve(curve) == curve.group_order
 
 
 def test_field_for_curve_rejects_unsupported_curve():
@@ -147,6 +132,18 @@ def test_private_key_integer_round_trip_preserves_key_pair(curve):
     assert restored_key.curve.name == curve.name
     assert restored_key.private_numbers() == private_key.private_numbers()
     assert restored_key.public_key().public_numbers() == public_key.public_numbers()
+
+
+@pytest.mark.parametrize("curve", [ec.BrainpoolP256R1(), ec.SECP256K1()])
+def test_int_to_private_key_rejects_unsupported_curve(curve):
+    with pytest.raises(ValueError, match="Unsupported elliptic curve"):
+        int_to_private_key(67, curve)
+
+
+@pytest.mark.parametrize("curve", [None, "secp256r1", 256, ec.SECP256R1])
+def test_int_to_private_key_rejects_invalid_curve_types(curve):
+    with pytest.raises(TypeError, match="elliptic curve"):
+        int_to_private_key(67, curve)
 
 
 @pytest.mark.parametrize("private_value", [0, -1])

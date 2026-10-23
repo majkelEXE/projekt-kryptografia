@@ -3,22 +3,72 @@
 ## Scope
 
 ECDSA key generation, private-scalar conversion, Shamir splitting,
-reconstruction, and validation against the expected public key.
+reconstruction, validation against the expected public key, signing and
+verification of document bytes.
 
-The complete private key is reconstructed before signing.
 
 ## Current implementation
 
 - default curve: P-256
+- SSS modulus tied to the curve
 - private key passed to SSS as an integer
-- SSS shares represented as `(x, y)` pairs
+- reconstructing shares gets all the metadata from the first share
+- SSS shares represented as `(x, y)` pairs with metadatakey generation
 - private key validation against the expected public key
+- ECDSA/SHA-256 signing and verification with DER-encoded signatures
 
 ## Key functions
 
+### `sign_bytes`
+
+Signs document bytes using ECDSA with SHA-256.
+
+```python
+sign_bytes(
+    private_key: ec.EllipticCurvePrivateKey,
+    document_bytes: bytes,
+) -> bytes
+```
+
+| Parameter | Type | Description |
+| --- | --- | --- |
+| `private_key` | `ec.EllipticCurvePrivateKey` | Private key used to sign the document. |
+| `document_bytes` | `bytes` | Exact document content to sign. Empty bytes are supported. |
+
+**Returns:** A DER-encoded ECDSA signature as bytes. The curve comes from the supplied key.
+
+**Errors:** Raises `TypeError` when `private_key` is not an ECDSA private key or `document_bytes` is not `bytes`.
+
+**Security:** The function hashes the document internally; pass the original bytes rather than a precomputed digest. Validate a reconstructed private key against the trusted expected public key before signing.
+
+### `verify_bytes`
+
+Verifies an ECDSA/SHA-256 signature against document bytes and a public key.
+
+```python
+verify_bytes(
+    public_key: ec.EllipticCurvePublicKey,
+    document_bytes: bytes,
+    signature: bytes,
+) -> bool
+```
+
+| Parameter | Type | Description |
+| --- | --- | --- |
+| `public_key` | `ec.EllipticCurvePublicKey` | Public key used to verify the signature. |
+| `document_bytes` | `bytes` | Exact document content whose signature is being verified. |
+| `signature` | `bytes` | DER-encoded ECDSA signature. |
+
+**Returns:** `True` for a valid signature; `False` for an invalid or malformed signature, a changed document, or an unrelated public key.
+
+**Errors:** Raises `TypeError` when `public_key` is not an ECDSA public key, or `document_bytes` or `signature` is not `bytes`.
+
+**Security:** Use a trusted public key and the exact original document bytes. The signature does not contain the public key or application metadata.
+
 ### `generate_key_pair`
 
-Generates a new ECDSA private key and its corresponding public key.
+Generates a new ECDSA private key and its corresponding public key. Supports
+P-256, P-384, and P-521, matching the curves supported by `field_for_curve`.
 
 ```python
 generate_key_pair(
@@ -31,6 +81,9 @@ generate_key_pair(
 | `curve` | `ec.EllipticCurve` | `ec.SECP256R1()` | Elliptic curve used to generate the key pair. |
 
 **Returns:** A tuple containing the private key and public key, in that order.
+
+**Errors:** Raises `TypeError` for a non-elliptic-curve argument and
+`ValueError` for an unsupported curve.
 
 **Security:** The private key cannot be exposed.
 
@@ -96,7 +149,8 @@ metadata.
 
 ### `int_to_private_key`
 
-Restores a private key from an integer scalar and the specified curve.
+Restores a private key from an integer scalar and the specified curve. Supports
+P-256, P-384, and P-521, matching `generate_key_pair` and `field_for_curve`.
 
 ```python
 int_to_private_key(
@@ -114,9 +168,10 @@ int_to_private_key(
 
 **Returns:** A private key object for the supplied scalar and curve.
 
-**Errors:** The underlying library raises `TypeError` for noninteger scalars and
+**Errors:** Raises `TypeError` for a non-elliptic-curve argument and `ValueError`
+for an unsupported curve. The underlying library raises `TypeError` for noninteger scalars and
 `ValueError` for nonpositive scalars or values that produce an invalid key.
-The function delegates validation to the library rather than explicitly checking
+The function delegates scalar validation to the library rather than explicitly checking
 the full scalar range.
 
 **Security:** Conversion alone does not establish that reconstruction was correct.
@@ -207,19 +262,13 @@ ranges or incompatible metadata raise `ValueError`. In particular:
 
 ## Tests
 
-### Key generation, conversion, and validation tests
+The signing workflow tests cover reading binary document bytes, reconstruction
+from every sufficient subset of five shares, public-key validation, signing,
+and verification on P-256, P-384, and P-521. They exercise minimum and maximum
+valid private scalars and reject below-threshold subsets. Signature tests also
+check library interoperability, document/signature tampering, unrelated keys,
+malformed DER, and signatures made with the wrong hash algorithm.
 
-They cover:
-
-- P-256 as the default curve.
-- Key generation using P-256, P-384, and P-521
-- Correspondence between generated private and public keys.
-- Distinct key pairs across each generation.
-- Conversion of private keys to integer scalars.
-- Restoration of private keys from integers.
-- Rejection of invalid scalar values and types.
-- Acceptance of reconstructed keys matching the expected public key.
-- Rejection of unrelated keys and mismatched curves.
 
 ## Open discussion
 
@@ -232,28 +281,5 @@ They cover:
   `y`. The total share count and curve are supplied by the surrounding
   application rather than stored in each share.
 
-## TODO
 
 ## Issues
-
-- The application still needs to pass `field_for_curve(curve)` into
-  `split_secret()` and retain the curve used for reconstruction.
-
-  Example of the current application-level flow:
-
-  ```python
-  curve = ec.SECP256R1()
-  private_key, public_key = generate_key_pair(curve)
-
-  shares = split_secret(
-      secret=private_key_to_value(private_key),
-      threshold=2,
-      share_count=3,
-      field=field_for_curve(curve),
-      key_id=public_key_to_fingerprint(public_key),
-  )
-
-  reconstructed_secret = reconstruct_secret(shares[:2])
-  restored_key = int_to_private_key(reconstructed_secret, curve=curve)
-  validate_private_key(restored_key, public_key)
-  ```

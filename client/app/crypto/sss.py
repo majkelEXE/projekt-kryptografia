@@ -1,4 +1,7 @@
-"""Shamir Secret Sharing operations."""
+"""Shamir Secret Sharing operations.
+
+Public API: Share, split_secret, and reconstruct_secret.
+"""
 
 from dataclasses import dataclass
 from secrets import randbelow
@@ -26,7 +29,7 @@ class Share:
 
 
 # Field operations
-def inverse(a: int, q: int) -> int:
+def _inverse(a: int, q: int) -> int:
     _require_int(a, "Value")
     _validate_field(q)
     if a % q == 0:
@@ -34,12 +37,12 @@ def inverse(a: int, q: int) -> int:
     return pow(a, -1, q)
 
 
-def division(a: int, b: int, q: int) -> int:
-    return (a * inverse(b, q)) % q
+def _division(a: int, b: int, q: int) -> int:
+    return (a * _inverse(b, q)) % q
 
 
 # Polynomial operations
-def generate_coefficients(secret: int, degree: int, q: int) -> list[int]:
+def _generate_coefficients(secret: int, degree: int, q: int) -> list[int]:
     _require_int(secret, "Secret")
     _require_int(degree, "Degree")
     _validate_field(q)
@@ -60,7 +63,7 @@ def generate_coefficients(secret: int, degree: int, q: int) -> list[int]:
     return [*random_coefficients, secret]
 
 
-def evaluate_polynomial(
+def _evaluate_polynomial(
     coefficients: list[int], x: int, q: int
 ) -> int:
     """Evaluate a polynomial using Horner's method."""
@@ -73,7 +76,7 @@ def evaluate_polynomial(
 
 
 # Shares
-def generate_shares(number_of_shares: int, q: int) -> list[int]:
+def _generate_x_coordinates(number_of_shares: int, q: int) -> list[int]:
     _require_int(number_of_shares, "Number of shares")
     _validate_field(q)
     if number_of_shares <= 0:
@@ -87,7 +90,7 @@ def generate_shares(number_of_shares: int, q: int) -> list[int]:
     return list(x_values)
 
 
-def calculate_points(
+def _calculate_points(
     arr_of_x: list[int], coefficients: list[int], q: int
 ) -> list[tuple[int, int]]:
     if not isinstance(arr_of_x, list):
@@ -107,7 +110,7 @@ def calculate_points(
         raise ValueError("Coefficients must be in the field range.")
     if len(set(arr_of_x)) != len(arr_of_x):
         raise ValueError("X coordinates must be distinct.")
-    return [(x, evaluate_polynomial(coefficients, x, q)) for x in arr_of_x]
+    return [(x, _evaluate_polynomial(coefficients, x, q)) for x in arr_of_x]
 
 
 def split_secret(
@@ -132,9 +135,9 @@ def split_secret(
     if not key_id:
         raise ValueError("Key ID must not be empty.")
 
-    coefficients = generate_coefficients(secret, threshold - 1, field)
-    x_values = generate_shares(share_count, field)
-    points = calculate_points(x_values, coefficients, field)
+    coefficients = _generate_coefficients(secret, threshold - 1, field)
+    x_values = _generate_x_coordinates(share_count, field)
+    points = _calculate_points(x_values, coefficients, field)
     return [
         Share(x=x, y=y, threshold=threshold, field=field, key_id=key_id)
         for x, y in points
@@ -192,7 +195,7 @@ def reconstruct_secret(shares: list[Share]) -> int:
         for other_index, (x_j, _) in enumerate(points):
             if index == other_index:
                 continue
-            basis = division(basis * (0 - x_j), x_i - x_j, q)
+            basis = _division(basis * (0 - x_j), x_i - x_j, q)
         secret = (secret + basis) % q
 
     return secret
