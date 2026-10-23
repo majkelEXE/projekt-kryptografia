@@ -4,27 +4,28 @@
 
 ECDSA key generation, private-scalar conversion, Shamir splitting,
 reconstruction, validation against the expected public key, signing and
-verification of document bytes.
+verification of raw documents.
 
 
 ## Current implementation
 
 - default curve: P-256
+- supported curves: P-256, P-384, P-521
 - SSS modulus tied to the curve
 - private key passed to SSS as an integer
 - reconstructing shares gets all the metadata from the first share
-- SSS shares represented as `(x, y)` pairs with metadatakey generation
+- SSS shares represented as `(x, y)` pairs with metadata (threshold, field, key_id)
 - private key validation against the expected public key
 - ECDSA/SHA-256 signing and verification with DER-encoded signatures
 
 ## Key functions
 
-### `sign_bytes`
+### `sign`
 
 Signs document bytes using ECDSA with SHA-256.
 
 ```python
-sign_bytes(
+sign(
     private_key: ec.EllipticCurvePrivateKey,
     document_bytes: bytes,
 ) -> bytes
@@ -41,12 +42,12 @@ sign_bytes(
 
 **Security:** The function hashes the document internally; pass the original bytes rather than a precomputed digest. Validate a reconstructed private key against the trusted expected public key before signing.
 
-### `verify_bytes`
+### `verify`
 
 Verifies an ECDSA/SHA-256 signature against document bytes and a public key.
 
 ```python
-verify_bytes(
+verify(
     public_key: ec.EllipticCurvePublicKey,
     document_bytes: bytes,
     signature: bytes,

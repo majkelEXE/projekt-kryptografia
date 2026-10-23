@@ -11,7 +11,7 @@ from client.app.crypto.keys import (
     public_key_to_fingerprint,
     validate_private_key,
 )
-from client.app.crypto.signatures import sign_bytes, verify_bytes
+from client.app.crypto.signatures import sign, verify
 from client.app.crypto.sss import reconstruct_secret, split_secret
 from client.app.storage.documents import read_document
 
@@ -46,13 +46,13 @@ def main() -> None:
     restored_key = int_to_private_key(reconstruct_secret(shares[:2]), curve)
     try:
         validate_private_key(restored_key, public_key)
-        signature = sign_bytes(restored_key, document_bytes)
+        signature = sign(restored_key, document_bytes)
     finally:
         del restored_key
         shares.clear()
 
-    signature_valid = verify_bytes(public_key, document_bytes, signature)
-    changed_document_valid = verify_bytes(
+    signature_valid = verify(public_key, document_bytes, signature)
+    changed_document_valid = verify(
         public_key, document_bytes + b"changed", signature
     )
 
