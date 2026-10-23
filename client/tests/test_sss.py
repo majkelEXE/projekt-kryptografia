@@ -1,30 +1,32 @@
+from dataclasses import replace
+
 import pytest
 
 from client.app.crypto.sss import (
     Share,
-    calculate_points,
-    division,
-    evaluate_polynomial,
-    generate_coefficients,
-    generate_shares,
-    inverse,
+    _calculate_points,
+    _division,
+    _evaluate_polynomial,
+    _generate_coefficients,
+    _generate_x_coordinates,
+    _inverse,
     reconstruct_secret,
     split_secret,
 )
 
 
 def test_inverse_returns_multiplicative_inverse():
-    assert inverse(3, 7) == 5
-    assert (3 * inverse(3, 7)) % 7 == 1
+    assert _inverse(3, 7) == 5
+    assert (3 * _inverse(3, 7)) % 7 == 1
 
 
 def test_inverse_of_zero_raises_value_error():
     with pytest.raises(ValueError, match="no multiplicative inverse"):
-        inverse(0, 7)
+        _inverse(0, 7)
 
 
 def test_division_uses_modular_inverse():
-    assert division(4, 3, 7) == 6
+    assert _division(4, 3, 7) == 6
 
 
 def test_generate_coefficients_keeps_secret_as_constant_term(monkeypatch):
@@ -34,22 +36,22 @@ def test_generate_coefficients_keeps_secret_as_constant_term(monkeypatch):
         lambda q: next(generated_values),
     )
 
-    assert generate_coefficients(secret=5, degree=2, q=17) == [3, 7, 5]
+    assert _generate_coefficients(secret=5, degree=2, q=17) == [3, 7, 5]
 
 
 def test_generate_coefficients_rejects_invalid_arguments():
     with pytest.raises(ValueError, match=r"Secret must be in the range \[1, q\)"):
-        generate_coefficients(secret=0, degree=2, q=17)
+        _generate_coefficients(secret=0, degree=2, q=17)
 
     with pytest.raises(ValueError, match=r"Secret must be in the range \[1, q\)"):
-        generate_coefficients(secret=17, degree=2, q=17)
+        _generate_coefficients(secret=17, degree=2, q=17)
 
     with pytest.raises(ValueError, match="Degree must be nonnegative"):
-        generate_coefficients(secret=5, degree=-1, q=17)
+        _generate_coefficients(secret=5, degree=-1, q=17)
 
 
 def test_generate_coefficients_supports_constant_polynomial():
-    assert generate_coefficients(secret=5, degree=0, q=17) == [5]
+    assert _generate_coefficients(secret=5, degree=0, q=17) == [5]
 
 
 def test_generate_coefficients_requires_nonzero_leading_coefficient(monkeypatch):
@@ -59,20 +61,20 @@ def test_generate_coefficients_requires_nonzero_leading_coefficient(monkeypatch)
         lambda _: next(generated_values),
     )
 
-    assert generate_coefficients(secret=5, degree=2, q=17) == [3, 7, 5]
+    assert _generate_coefficients(secret=5, degree=2, q=17) == [3, 7, 5]
 
 
 def test_evaluate_polynomial_returns_value_modulo_q():
-    assert evaluate_polynomial([3, 7, 5], x=2, q=17) == 14
+    assert _evaluate_polynomial([3, 7, 5], x=2, q=17) == 14
 
 
-def test_generate_shares_returns_unique_nonzero_x_values(monkeypatch):
+def test_generate_x_coordinates_returns_unique_nonzero_x_values(monkeypatch):
     generated_values = iter([0, 2, 2, 4])
     monkeypatch.setattr(
         "client.app.crypto.sss.randbelow",
         lambda _: next(generated_values),
     )
-    shares = generate_shares(number_of_shares=3, q=17)
+    shares = _generate_x_coordinates(number_of_shares=3, q=17)
 
     assert len(shares) == 3
     assert len(set(shares)) == 3
@@ -81,7 +83,7 @@ def test_generate_shares_returns_unique_nonzero_x_values(monkeypatch):
 
 
 def test_calculate_points_returns_x_and_y_pairs():
-    assert calculate_points([1, 2, 3], [3, 7, 5], q=17) == [
+    assert _calculate_points([1, 2, 3], [3, 7, 5], q=17) == [
         (1, 15),
         (2, 14),
         (3, 2),
@@ -90,21 +92,21 @@ def test_calculate_points_returns_x_and_y_pairs():
 
 def test_calculate_points_rejects_invalid_coordinates():
     with pytest.raises(ValueError, match="field range"):
-        calculate_points([0], [5], q=17)
+        _calculate_points([0], [5], q=17)
 
     with pytest.raises(ValueError, match="field range"):
-        calculate_points([17], [5], q=17)
+        _calculate_points([17], [5], q=17)
 
     with pytest.raises(ValueError, match="distinct"):
-        calculate_points([1, 1], [5], q=17)
+        _calculate_points([1, 1], [5], q=17)
 
 
 def test_calculate_points_rejects_invalid_coefficients():
     with pytest.raises(ValueError, match="Coefficients must not be empty"):
-        calculate_points([1], [], q=17)
+        _calculate_points([1], [], q=17)
 
     with pytest.raises(ValueError, match="field range"):
-        calculate_points([1], [17], q=17)
+        _calculate_points([1], [17], q=17)
 
 
 @pytest.mark.parametrize(
@@ -118,7 +120,7 @@ def test_calculate_points_rejects_invalid_coefficients():
 )
 def test_calculate_points_rejects_invalid_types(arr_of_x, coefficients, q):
     with pytest.raises(TypeError):
-        calculate_points(arr_of_x, coefficients, q)
+        _calculate_points(arr_of_x, coefficients, q)
 
 
 def test_reconstruct_secret_reconstructs_constant_term():
@@ -135,7 +137,7 @@ def test_reconstruct_secret_reconstructs_secret_from_generated_points():
     coefficients = [8, 4, 12, 9]
     shares = [
         Share(x=x, y=y, threshold=4, field=17, key_id="key")
-        for x, y in calculate_points([1, 2, 4, 5], coefficients, q=17)
+        for x, y in _calculate_points([1, 2, 4, 5], coefficients, q=17)
     ]
 
     assert reconstruct_secret(shares) == 9
@@ -205,7 +207,7 @@ def test_reconstruct_secret_requires_threshold_shares():
 @pytest.mark.parametrize(
     ("function", "args"),
     [
-        (generate_shares, (0, 17)),
+        (_generate_x_coordinates, (0, 17)),
         (split_secret, (5, 0, 3, 17, "key")),
         (split_secret, (5, 4, 3, 17, "key")),
     ],
@@ -252,3 +254,17 @@ def test_reconstruct_secret_rejects_incompatible_metadata():
 def test_reconstruct_secret_rejects_out_of_range_values(share):
     with pytest.raises(ValueError, match="field range"):
         reconstruct_secret([share])
+
+
+@pytest.mark.parametrize("change", [{"field": 19}, {"key_id": "other-key"}])
+def test_reconstruction_rejects_mixed_field_or_key(change):
+    shares = [Share(1, 8, 2, 17, "key"), Share(2, 11, 2, 17, "key")]
+    shares[1] = replace(shares[1], **change)
+    with pytest.raises(ValueError, match="matching metadata"):
+        reconstruct_secret(shares)
+
+
+@pytest.mark.parametrize("shares", [None, (), [None], [(1, 2)]])
+def test_reconstruction_rejects_invalid_input_types(shares):
+    with pytest.raises(TypeError):
+        reconstruct_secret(shares)
