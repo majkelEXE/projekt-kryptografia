@@ -14,6 +14,7 @@ from client.app.crypto.keys import (
 from client.app.crypto.signatures import sign, verify
 from client.app.crypto.sss import reconstruct_secret, split_secret
 from client.app.storage.documents import read_document
+from client.app.storage.signatures import export_signature
 
 
 def main() -> None:
@@ -24,6 +25,11 @@ def main() -> None:
         nargs="?",
         default=Path(__file__).resolve().parents[1] / "README.md",
         help="Document to sign (default: project README.md).",
+    )
+    parser.add_argument(
+        "--signature-output",
+        type=Path,
+        help="Export the detached DER signature to a new file (no overwrite).",
     )
     args = parser.parse_args()
     try:
@@ -65,6 +71,13 @@ def main() -> None:
         parser.exit(1, "Verification failed for the original document.\n")
     if changed_document_valid:
         parser.exit(1, "Verification incorrectly accepted the changed document.\n")
+
+    if args.signature_output is not None:
+        try:
+            export_signature(args.signature_output, signature)
+        except OSError as error:
+            parser.exit(1, f"Could not export signature: {error}\n")
+        print(f"DER signature exported to: {args.signature_output}")
 
 
 if __name__ == "__main__":

@@ -20,7 +20,7 @@ def _validate_curve(curve: ec.EllipticCurve) -> None:
 def generate_key_pair(
     curve: ec.EllipticCurve = ec.SECP256R1(),
 ) -> tuple[ec.EllipticCurvePrivateKey, ec.EllipticCurvePublicKey]:
-    """Return a new ECDSA key pair for P-256, P-384, or P-521 (default P-256)."""
+    """Return a new ECDSA key pair for supported curves (default P-256)."""
     _validate_curve(curve)
     private_key = ec.generate_private_key(curve)
     return private_key, private_key.public_key()
@@ -31,6 +31,14 @@ def private_key_to_value(
 ) -> int:
     """Convert a private key object to an integer."""
     return private_key.private_numbers().private_value
+
+
+def int_to_private_key(
+    private_value: int, curve: ec.EllipticCurve = ec.SECP256R1()
+) -> ec.EllipticCurvePrivateKey:
+    """Restore a private key for supported curves (default P-256)."""
+    _validate_curve(curve)
+    return ec.derive_private_key(private_value, curve)
 
 
 def field_for_curve(curve: ec.EllipticCurve) -> int:
@@ -52,14 +60,6 @@ def public_key_to_fingerprint(
     )
     fingerprint_input = public_key.curve.name.encode("ascii") + b":" + public_key_bytes
     return sha256(fingerprint_input).hexdigest()
-
-
-def int_to_private_key(
-    private_value: int, curve: ec.EllipticCurve = ec.SECP256R1()
-) -> ec.EllipticCurvePrivateKey:
-    """Restore a private key for P-256, P-384, or P-521 (default P-256)."""
-    _validate_curve(curve)
-    return ec.derive_private_key(private_value, curve)
 
 
 def validate_private_key(
