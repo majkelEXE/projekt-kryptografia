@@ -6,28 +6,22 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 
 
-_CURVE_FIELDS = {
-    "secp256r1": int(
-        "FFFFFFFF00000000FFFFFFFFFFFFFFFFBCE6FAADA7179E84F3B9CAC2FC632551",
-        16,
-    ),
-    "secp384r1": int(
-        "FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFC7634D81F4372DDF"
-        "581A0DB248B0A77AECEC196ACCC52973",
-        16,
-    ),
-    "secp521r1": int(
-        "1FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF"
-        "FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF",
-        16,
-    ),
-}
+_SUPPORTED_CURVES = {"secp256r1", "secp384r1", "secp521r1"}
+
+
+def _validate_curve(curve: ec.EllipticCurve) -> None:
+    """Reject invalid curve arguments and curves unsupported by the project."""
+    if not isinstance(curve, ec.EllipticCurve):
+        raise TypeError("Curve must be an elliptic curve.")
+    if curve.name not in _SUPPORTED_CURVES:
+        raise ValueError(f"Unsupported elliptic curve: {curve.name}.")
 
 
 def generate_key_pair(
     curve: ec.EllipticCurve = ec.SECP256R1(),
 ) -> tuple[ec.EllipticCurvePrivateKey, ec.EllipticCurvePublicKey]:
-    """Return a new ECDSA key pair for the curve (P-256 by default)."""
+    """Return a new ECDSA key pair for P-256, P-384, or P-521 (default P-256)."""
+    _validate_curve(curve)
     private_key = ec.generate_private_key(curve)
     return private_key, private_key.public_key()
 
@@ -41,18 +35,14 @@ def private_key_to_value(
 
 def field_for_curve(curve: ec.EllipticCurve) -> int:
     """Return the SSS field modulus matching a supported ECDSA curve."""
-    if not isinstance(curve, ec.EllipticCurve):
-        raise TypeError("Curve must be an elliptic curve.")
-    try:
-        return _CURVE_FIELDS[curve.name]
-    except KeyError as error:
-        raise ValueError(f"Unsupported elliptic curve: {curve.name}.") from error
+    _validate_curve(curve)
+    return curve.group_order
 
 
 def public_key_to_fingerprint(
     public_key: ec.EllipticCurvePublicKey,
 ) -> str:
-    """Return a stable SHA-256 fingerprint of an ECDSA public key."""
+    """Return an SHA-256 fingerprint of an ECDSA public key."""
     if not isinstance(public_key, ec.EllipticCurvePublicKey):
         raise TypeError("Public key must be an ECDSA public key.")
 
@@ -67,7 +57,8 @@ def public_key_to_fingerprint(
 def int_to_private_key(
     private_value: int, curve: ec.EllipticCurve = ec.SECP256R1()
 ) -> ec.EllipticCurvePrivateKey:
-    """Convert an integer to a private key object for the curve (P-256 by default)."""
+    """Restore a private key for P-256, P-384, or P-521 (default P-256)."""
+    _validate_curve(curve)
     return ec.derive_private_key(private_value, curve)
 
 
