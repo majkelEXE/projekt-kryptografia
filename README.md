@@ -6,8 +6,8 @@ With the dependencies from `client/requirements.txt` installed, run from the
 repository root:
 
 ```sh
-python main.py
-python main.py /path/to/document.pdf
+python -m client.demo
+python -m client.demo /path/to/document.pdf
 ```
 
 The default document is this README. The demo reads file as raw bytes,

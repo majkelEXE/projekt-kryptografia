@@ -22,7 +22,7 @@ def main() -> None:
         "document",
         type=Path,
         nargs="?",
-        default=Path(__file__).resolve().parent / "README.md",
+        default=Path(__file__).resolve().parents[1] / "README.md",
         help="Document to sign (default: project README.md).",
     )
     args = parser.parse_args()
@@ -50,7 +50,6 @@ def main() -> None:
     finally:
         del restored_key
         shares.clear()
-
 
     signature_valid = verify_bytes(public_key, document_bytes, signature)
     changed_document_valid = verify_bytes(
