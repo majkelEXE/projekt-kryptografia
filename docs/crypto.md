@@ -64,7 +64,8 @@ verify(
 
 **Errors:** Raises `TypeError` when `public_key` is not an ECDSA public key, or when `document_bytes` or `signature` is not `bytes`.
 
-**Security:** Doesn't check if the public key is related to the private key used to sign the document.
+**Security:** Verification checks that the signature matches the document and
+supplied public key.
 
 ## Key functions
 
