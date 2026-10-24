@@ -2,8 +2,8 @@
 
 ## Scope
 
-Reading local documents as bytes for signing and signature verification,
-exporting detached DER-encoded ECDSA signatures and PEM-encoded public keys.
+Reading local documents and detached DER-encoded ECDSA signatures for verification,
+exporting signatures, and importing and exporting PEM-encoded public keys.
 
 ## Current implementation
 
@@ -11,10 +11,13 @@ exporting detached DER-encoded ECDSA signatures and PEM-encoded public keys.
 - string and `PathLike` paths supported
 - empty files and binary content preserved without decoding or normalization
 - detached ECDSA signatures exported as raw DER bytes
+- signature files loaded as raw bytes with DER encoding validation
 - DER encoding checked before creating the signature file
 - existing output files never overwritten
 - signature files contain only DER signature bytes
 - public keys exported as PEM using SubjectPublicKeyInfo, including curve information
+- PEM public keys imported on P-256, P-384 and P-521
+- malformed keys, non-EC public keys and unsupported curves rejected during import
 
 ## Document functions
 
@@ -41,6 +44,30 @@ read_document(
 **Security:** The complete file is loaded into memory, should be retained as long as needed.
 
 ## Signature functions
+
+### `read_signature`
+
+Reads a DER-encoded ECDSA signature from a local file.
+
+```python
+read_signature(
+    path: str | PathLike[str],
+) -> bytes
+```
+
+| Parameter | Type | Description |
+| --- | --- | --- |
+| `path` | `str` or `PathLike[str]` | Path to the signature file, for example `document.pdf.sig`. |
+
+**Returns:** The signature as bytes after validating DER encoding.
+
+**Errors:** Raises `ValueError` for empty or malformed DER signatures.
+Propagates filesystem errors such as `FileNotFoundError`, `IsADirectoryError`
+and `PermissionError`. Unsupported path types raise `TypeError`.
+
+**Security:** DER validation only checks the encoding. Pass the returned bytes
+with the document bytes and a trusted public key to `verify()` to check signature
+validity. The complete signature file is loaded into memory.
 
 ### `export_signature`
 
@@ -71,6 +98,34 @@ errors propagate. Unsupported path types raise `TypeError`.
 **Security:** DER validation only checks the encoding, not if the signature is valid.
 
 ## Key functions
+
+### `import_public_key`
+
+Imports an ECDSA public key from a PEM file.
+
+```python
+import_public_key(
+    path: str | PathLike[str],
+) -> ec.EllipticCurvePublicKey
+```
+
+| Parameter | Type | Description |
+| --- | --- | --- |
+| `path` | `str` or `PathLike[str]` | Path to the PEM public key, for example `public.pem`. |
+
+**Input constraints:** The file must contain a PEM-encoded EC public key matching supported curves.
+
+**Returns:** An ECDSA public key object usable with `verify()` and
+`public_key_to_fingerprint()`.
+
+**Errors:** Raises `ValueError` for empty or malformed PEM, private-key PEM or
+an unsupported curve. Raises `TypeError` for a loaded public key that is not
+an EC key, or for an unsupported path type. Library `UnsupportedAlgorithm`
+errors and filesystem errors such as `FileNotFoundError`, `IsADirectoryError`
+and `PermissionError` propagate.
+
+**Security:** Importing validates the key type and curve, but does not authenticate
+the owner.
 
 ### `export_public_key`
 
@@ -127,6 +182,16 @@ exporting signatures and public keys that remain usable after reloading from dis
 - non-bytes signature rejected before file creation
 - missing parent directory raises `FileNotFoundError`
 
+### Signature reading tests
+
+- exported signatures read unchanged using string and `Path` paths
+- reloaded signature verifies for the original document
+- modified document and unrelated public key rejected after reading the signature
+- empty and malformed DER signatures rejected without changing the file
+- missing signature raises `FileNotFoundError`
+- directory passed as a signature raises `IsADirectoryError`
+- unsupported path types rejected
+
 ### Public-key export tests
 
 - string and `Path` output paths supported
@@ -138,14 +203,21 @@ exporting signatures and public keys that remain usable after reloading from dis
 - missing parent directory raises `FileNotFoundError`
 - demo exports a matching signature and public key usable in a later process
 
+### Public-key import tests
+
+- exported P-256, P-384 and P-521 keys imported using string and `Path` paths
+- imported key preserves the public coordinates, curve and fingerprint
+- imported key verifies the signature and rejects a modified document
+- empty and malformed PEM rejected without changing the file
+- unsupported curves rejected
+- RSA and Ed25519 public keys rejected
+- private-key PEM rejected
+- missing public key raises `FileNotFoundError`
+- directory passed as a public key raises `IsADirectoryError`
+- unsupported path types rejected
+
 ## Open discussion
 
 - Signature files contain only the detached DER signature. The document, trusted
   public key and ECDSA/SHA-256 algorithm contract are supplied separately.
-- PEM public keys can be reloaded using the library's `load_pem_public_key()`.
-  A dedicated import function and verification CLI are not implemented yet.
-- The demo generates a new key on every run. Export the signature and public key
-  together using `--signature-output` and `--public-key-output`.
-- Demo exports are independent; a later failure does not remove an earlier export.
-- Document size limits and signing-request bindings remain the responsibility of
-  the calling application.
+- The demo generates a new key on every run. There is no way to save the private key
