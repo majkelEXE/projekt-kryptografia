@@ -1,10 +1,25 @@
-"""Export ECDSA public keys as PEM files."""
+"""Import and export ECDSA public keys as PEM files."""
 
 from os import PathLike
 from pathlib import Path
 
 from cryptography.hazmat.primitives.asymmetric import ec
-from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
+from cryptography.hazmat.primitives.serialization import (
+    Encoding,
+    PublicFormat,
+    load_pem_public_key,
+)
+
+from client.app.crypto.keys import _validate_curve
+
+
+def import_public_key(path: str | PathLike[str]) -> ec.EllipticCurvePublicKey:
+    """Load a PEM public key on a supported ECDSA curve."""
+    public_key = load_pem_public_key(Path(path).read_bytes())
+    if not isinstance(public_key, ec.EllipticCurvePublicKey):
+        raise TypeError("Public key must be an ECDSA public key.")
+    _validate_curve(public_key.curve)
+    return public_key
 
 
 def export_public_key(

@@ -1,9 +1,16 @@
-"""Export detached ECDSA signatures as raw DER files."""
+"""Read and export detached ECDSA signatures as raw DER files."""
 
 from os import PathLike
 from pathlib import Path
 
 from cryptography.hazmat.primitives.asymmetric.utils import decode_dss_signature
+
+
+def read_signature(path: str | PathLike[str]) -> bytes:
+    """Read DER-encoded signature bytes, rejecting malformed encoding."""
+    signature = Path(path).read_bytes()
+    decode_dss_signature(signature) # Check for valid DER encoding
+    return signature
 
 
 def export_signature(path: str | PathLike[str], signature: bytes) -> None:
