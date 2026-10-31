@@ -160,12 +160,15 @@ export_public_key(
 **Input constraints:** The destination must not exist and its parent directory
 must already exist. The argument must be an `ec.EllipticCurvePublicKey`.
 Export does not apply the supported-curve restriction used by
-`import_public_key()`..
+`import_public_key()`.
 
 **Returns:** `None`. Writes a PEM-encoded SubjectPublicKeyInfo public key,
 including curve information, with the `BEGIN PUBLIC KEY` header. The private
 scalar is not included. Type validation and serialization happen before the
-destination is created.
+destination is created. The file is created exclusively; existing paths,
+including symbolic links, are rejected. If writing or closing fails, the
+function attempts to remove the file it just created and propagates the
+original error.
 
 **Errors:** Raises `TypeError` when `public_key` is not an ECDSA public key,
 including when a private key is supplied. Existing destinations raise
@@ -300,6 +303,8 @@ invalid inputs, file access errors, and refusal to overwrite existing files.
 - existing output file rejected and its contents preserved
 - invalid public-key types and private keys rejected before file creation
 - missing parent directory raises `FileNotFoundError`
+- existing symbolic links rejected without changing their targets
+- newly created public-key file removed after simulated write or close failures
 
 ### Public-key import tests
 
@@ -326,6 +331,14 @@ invalid inputs, file access errors, and refusal to overwrite existing files.
 - missing files and parent directories raise `FileNotFoundError`
 - unsupported path types rejected during reading and export
 
+### Key-generation demo tests
+
+- new and existing directories accepted, with unrelated files preserved
+- output collisions and repeated generation preserve existing files
+- failed public-key and share exports clean up newly created outputs
+- existing directories, including those created concurrently, retained on failure
+- generated shares reconstruct a key that signs and verifies a document
+
 ## Integration limits
 
 - Signature files contain only the detached DER signature. The document, trusted
@@ -336,8 +349,9 @@ invalid inputs, file access errors, and refusal to overwrite existing files.
   storage remain to be integrated.
 - Documents, signatures, and public-key files are loaded completely into memory
   without size limits. Share-file reads are bounded by the JSON size limit.
-- Signature and public-key exports do not remove partial files after write
-  failures. Share export attempts cleanup, but removal does not guarantee that
-  plaintext bytes are erased from storage.
+- Signature export does not remove partial files after write failures.
+  Public-key and share exports attempt cleanup after output failures.
+  Cleanup can fail, and removing a share file does not guarantee that plaintext
+  bytes are erased from storage.
 - There is no private-key import or export function. The demo persists the
   public key and individual shares, then reconstructs the private key for signing.

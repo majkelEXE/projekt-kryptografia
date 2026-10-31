@@ -1,5 +1,6 @@
 """Import and export ECDSA public keys as PEM files."""
 
+from contextlib import suppress
 from os import PathLike
 from pathlib import Path
 
@@ -32,5 +33,13 @@ def export_public_key(
         encoding=Encoding.PEM,
         format=PublicFormat.SubjectPublicKeyInfo,
     )
-    with Path(path).open("xb") as output:
-        output.write(encoded)
+    destination = Path(path)
+    # Only clean up after exclusive creation has succeeded.
+    output = destination.open("xb")
+    try:
+        with output:
+            output.write(encoded)
+    except BaseException:
+        with suppress(OSError):
+            destination.unlink(missing_ok=True)
+        raise

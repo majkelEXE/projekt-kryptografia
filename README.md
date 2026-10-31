@@ -12,10 +12,17 @@ python3 -m client.demo generate keyset --threshold 3 --shares 5
 
 `generate DIRECTORY [--threshold K] [--shares N]` generates a fresh P-256 key
 pair and splits the private scalar into `N` shares with threshold `K`. Defaults
-are 3 of 5. It creates a new directory containing:
+are 3 of 5. The output directory is created if missing; an existing directory
+is also accepted. The generated files are:
 
 - `public.pem`: PEM public key using SubjectPublicKeyInfo
 - `share-1.json` through `share-N.json`: individual, unencrypted JSON shares
+
+Existing output paths are rejected without overwriting them. Unrelated files
+in the directory are preserved. On failure, the command attempts to remove
+only files created by the current invocation, including a partially written
+public-key file. It also attempts to remove the output directory if it created
+it; an existing directory is retained.
 
 ## Signing
 
@@ -31,8 +38,11 @@ supplied public key.
 
 The reconstructed key is validated against the public key before signing the
 document with ECDSA/SHA-256. The generated signature is verified before export.
-By default, the detached DER signature is saved as `DOCUMENT.sig`, for example
-`document.pdf.sig`. 
+By default, the detached DER signature is saved in the current working
+directory using the document's filename plus `.sig`. For example, signing
+`/somewhere/document.pdf` creates `document.pdf.sig` in the working directory.
+Use `--output PATH` to choose a different destination. Existing output files
+are rejected without overwriting them.
 
 ## Verification
 
