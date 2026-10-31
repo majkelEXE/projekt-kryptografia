@@ -12,7 +12,7 @@ from client.app.crypto.keys import (
     public_key_to_fingerprint,
     validate_private_key,
 )
-from client.app.crypto.signatures import sign_bytes, verify_bytes
+from client.app.crypto.signatures import sign, verify
 from client.app.crypto.sss import Share, reconstruct_secret, split_secret
 from client.app.storage.documents import read_document
 
@@ -34,9 +34,9 @@ def test_read_reconstruct_sign_verify(tmp_path, curve, use_maximum_scalar):
             restored = int_to_private_key(reconstruct_secret(list(reversed(subset))), curve)
             assert private_key_to_value(restored) == scalar
             validate_private_key(restored, public_key)
-            signature = sign_bytes(restored, document)
-            assert verify_bytes(public_key, document, signature)
-            assert not verify_bytes(public_key, document + b"changed", signature)
+            signature = sign(restored, document)
+            assert verify(public_key, document, signature)
+            assert not verify(public_key, document + b"changed", signature)
 
     for count in (1, 2):
         for subset in combinations(shares, count):

@@ -5,10 +5,10 @@ from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import ec
 
 
-def sign_bytes(
+def sign(
     private_key: ec.EllipticCurvePrivateKey, document_bytes: bytes
 ) -> bytes:
-    """Sign the bytes and return a DER-encoded ECDSA signature.
+    """Sign the document bytes and return a DER-encoded ECDSA signature.
     """
     if not isinstance(private_key, ec.EllipticCurvePrivateKey):
         raise TypeError("Private key must be an ECDSA private key.")
@@ -17,7 +17,7 @@ def sign_bytes(
     return private_key.sign(document_bytes, ec.ECDSA(hashes.SHA256()))
 
 
-def verify_bytes(
+def verify(
     public_key: ec.EllipticCurvePublicKey,
     document_bytes: bytes,
     signature: bytes,
