@@ -1,18 +1,26 @@
 """Generate key pair and shares, sign documents using saved shares or verify signatures."""
 
 import argparse
-from pathlib import Path
 import sys
+from contextlib import suppress
+from pathlib import Path
+
+from cryptography.exceptions import UnsupportedAlgorithm
 
 from client.app.crypto.keys import (
+    field_for_curve,
     generate_key_pair,
+    int_to_private_key,
     private_key_to_value,
     public_key_to_fingerprint,
-    field_for_curve
+    validate_private_key,
 )
-from client.app.crypto.sss import split_secret
-from client.app.storage.keys import export_public_key
-from client.app.storage.shares import export_share
+from client.app.crypto.signatures import sign, verify
+from client.app.crypto.sss import reconstruct_secret, split_secret
+from client.app.storage.documents import read_document
+from client.app.storage.keys import export_public_key, import_public_key
+from client.app.storage.shares import export_share, read_share
+from client.app.storage.signatures import export_signature
 
 
 def _generate_key_file(output_directory: Path, threshold: int, share_count: int) -> None:
@@ -20,11 +28,12 @@ def _generate_key_file(output_directory: Path, threshold: int, share_count: int)
     if not 1 <= threshold <= share_count:
         raise ValueError("Threshold and share count must satisfy 1 <= threshold <= share_count.")
 
-    output_directory.mkdir(mode=0o700, parents=True, exist_ok=True) # Owner only permissions
+    output_directory.mkdir(mode=0o700, parents=True, exist_ok=False) # Owner only permissions
 
     public_key_path = output_directory / "public.pem"
+    private_key = None
     shares = []
-    share_paths = [output_directory / f"share_{i}.json" for i in range(1, share_count + 1)]
+    share_paths = [output_directory / f"share-{i}.json" for i in range(1, share_count + 1)]
 
     try:
         # Generate key pair and shares
@@ -42,11 +51,12 @@ def _generate_key_file(output_directory: Path, threshold: int, share_count: int)
 
 
     except BaseException:
-        # Remove created paths
-        public_key_path.unlink(missing_ok=True)
-        for share_path in share_paths:
-            share_path.unlink(missing_ok=True)
-        output_directory.rmdir()
+        # Remove new outputs without replacing the original error if cleanup fails.
+        for path in [public_key_path, *share_paths]:
+            with suppress(OSError):
+                path.unlink(missing_ok=True)
+        with suppress(OSError):
+            output_directory.rmdir()
         raise   # reraise the exception
     finally:
         # Clear protected data
@@ -57,6 +67,42 @@ def _generate_key_file(output_directory: Path, threshold: int, share_count: int)
     print(f"PEM public key: {public_key_path}")
     for path in share_paths:
         print(f"Shares: {path}")
+
+
+def _sign_document(document_path: Path, public_key_path: Path, share_paths: list[Path], output_path: Path) -> None:
+    """Sign a document using a reconstructed key from shares."""
+    if output_path.exists() or output_path.is_symlink():
+        raise FileExistsError(f"Output file {output_path} already exists.")
+
+    document = read_document(document_path)
+    public_key = import_public_key(public_key_path)
+    # Compare the expected key ID and field with the shares to ensure they match the public key
+    expected_key_id = public_key_to_fingerprint(public_key)
+    expected_field = field_for_curve(public_key.curve)
+    shares = []
+
+    try:
+        for path in share_paths:
+            shares.append(read_share(path))
+        if any(
+            share.key_id != expected_key_id or share.field != expected_field
+            for share in shares
+        ):
+            raise ValueError("Shares do not match the supplied public key.")
+        restored_key = int_to_private_key(reconstruct_secret(shares), public_key.curve)
+        try:
+            validate_private_key(restored_key, public_key)  # validate the reconstructed key against the public key
+            signature = sign(restored_key, document)
+        finally:
+            del restored_key
+    finally:
+        shares.clear()
+
+    if not verify(public_key, document, signature):
+        raise ValueError("Verification failed for the generated signature.")
+    export_signature(output_path, signature)
+    print(f"Key reconstructed and validated using {len(share_paths)} shares.")
+    print(f"DER signature: {output_path}")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -92,13 +138,30 @@ def main(argv: list[str] | None = None) -> int:
             _generate_key_file(args.output_directory, args.threshold, args.shares)
             return 0
         elif args.action == "sign":
+            _sign_document(
+                document_path=args.document_path,
+                public_key_path=args.public_key_path,
+                share_paths=args.share_paths,
+                output_path=args.output if args.output else args.document_path.with_suffix(args.document_path.suffix + ".sig")
+            )
             return 0
         elif args.action == "verify":
-            return 0
-    except (ValueError) as error:
+            valid = verify(
+                public_key=import_public_key(args.public_key_path),
+                document_bytes=read_document(args.document_path),
+                signature=args.signature_path.read_bytes()
+            )
+            if valid:
+                print("Signature is valid.")
+                return 0
+            else:
+                print("Signature is INVALID.")
+                return 1
+    except (OSError, ValueError, TypeError, UnsupportedAlgorithm) as error:
         print(f"Error: {error}", file=sys.stderr)
+        return 2
 
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())
