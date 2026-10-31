@@ -1,5 +1,7 @@
 """Public-key files preserve key identity and reject unsupported inputs."""
 
+from pathlib import Path
+
 import pytest
 from cryptography.hazmat.primitives.asymmetric import ec, ed25519, rsa
 from cryptography.hazmat.primitives.serialization import (
@@ -9,6 +11,7 @@ from cryptography.hazmat.primitives.serialization import (
     PublicFormat,
 )
 
+from client import demo
 from client.app.crypto.keys import generate_key_pair, public_key_to_fingerprint
 from client.app.crypto.signatures import sign, verify
 from client.app.storage.keys import export_public_key, import_public_key
@@ -142,3 +145,85 @@ def test_export_propagates_missing_parent_error(tmp_path):
 
     with pytest.raises(FileNotFoundError):
         export_public_key(tmp_path / "missing" / "public.pem", public_key)
+
+
+def _fail_public_key_output(monkeypatch, path, failure_stage):
+    real_open = Path.open
+
+    class FailingWriter:
+        def __init__(self, output):
+            self.output = output
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            self.output.close()
+            if failure_stage == "close":
+                raise OSError("Simulated close failure")
+
+        def write(self, data):
+            if failure_stage == "write":
+                self.output.write(data[:10])
+                raise OSError("Simulated write failure")
+            return self.output.write(data)
+
+    def failing_open(destination, mode="r", *args, **kwargs):
+        output = real_open(destination, mode, *args, **kwargs)
+        if destination == path and mode == "xb":
+            return FailingWriter(output)
+        return output
+
+    monkeypatch.setattr(Path, "open", failing_open)
+
+
+@pytest.mark.parametrize("failure_stage", ["write", "close"])
+def test_export_removes_file_after_output_failure(tmp_path, monkeypatch, failure_stage):
+    _, public_key = generate_key_pair()
+    path = tmp_path / "public.pem"
+    _fail_public_key_output(monkeypatch, path, failure_stage)
+
+    with pytest.raises(OSError, match=f"Simulated {failure_stage} failure"):
+        export_public_key(path, public_key)
+
+    assert not path.exists()
+
+
+@pytest.mark.parametrize("failure_stage", ["write", "close"])
+@pytest.mark.parametrize("directory_exists", [False, True])
+def test_generation_cleans_failed_public_key_export(
+    tmp_path, monkeypatch, failure_stage, directory_exists
+):
+    directory = tmp_path / "keyset"
+    if directory_exists:
+        directory.mkdir()
+        (directory / "notes.txt").write_bytes(b"Existing unrelated file")
+    _fail_public_key_output(monkeypatch, directory / "public.pem", failure_stage)
+
+    with pytest.raises(OSError, match=f"Simulated {failure_stage} failure"):
+        demo._generate_key_file(directory, 3, 5)
+
+    if directory_exists:
+        assert {path.name for path in directory.iterdir()} == {"notes.txt"}
+        assert (directory / "notes.txt").read_bytes() == b"Existing unrelated file"
+    else:
+        assert not directory.exists()
+
+
+@pytest.mark.parametrize("target_exists", [False, True])
+def test_export_rejects_symlinks_without_changing_target(tmp_path, target_exists):
+    _, public_key = generate_key_pair()
+    target = tmp_path / "target.pem"
+    if target_exists:
+        target.write_bytes(b"Existing target")
+    path = tmp_path / "public.pem"
+    path.symlink_to(target)
+
+    with pytest.raises(FileExistsError):
+        export_public_key(path, public_key)
+
+    assert path.is_symlink()
+    if target_exists:
+        assert target.read_bytes() == b"Existing target"
+    else:
+        assert not target.exists()

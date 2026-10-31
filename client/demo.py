@@ -28,12 +28,20 @@ def _generate_key_file(output_directory: Path, threshold: int, share_count: int)
     if not 1 <= threshold <= share_count:
         raise ValueError("Threshold and share count must satisfy 1 <= threshold <= share_count.")
 
-    output_directory.mkdir(mode=0o700, parents=True, exist_ok=False) # Owner only permissions
+    try:
+        output_directory.mkdir(mode=0o700, parents=True)
+    except FileExistsError:
+        if not output_directory.is_dir():
+            raise
+        output_dir_created = False
+    else:
+        output_dir_created = True
 
     public_key_path = output_directory / "public.pem"
     private_key = None
     shares = []
     share_paths = [output_directory / f"share-{i}.json" for i in range(1, share_count + 1)]
+    exported_paths = []
 
     try:
         # Generate key pair and shares
@@ -46,17 +54,20 @@ def _generate_key_file(output_directory: Path, threshold: int, share_count: int)
             key_id=public_key_to_fingerprint(public_key)
         )
         export_public_key(public_key_path, public_key)
+        exported_paths.append(public_key_path)
         for index, path in enumerate(share_paths):
             export_share(path, shares[index])
+            exported_paths.append(path)
 
 
     except BaseException:
         # Remove new outputs without replacing the original error if cleanup fails.
-        for path in [public_key_path, *share_paths]:
+        for path in exported_paths:
             with suppress(OSError):
                 path.unlink(missing_ok=True)
         with suppress(OSError):
-            output_directory.rmdir()
+            if output_dir_created:
+                output_directory.rmdir()
         raise   # reraise the exception
     finally:
         # Clear protected data
@@ -123,7 +134,10 @@ def main(argv: list[str] | None = None) -> int:
     signing.add_argument("document_path", type=Path, help="Path to the document to sing")
     signing.add_argument("public_key_path", type=Path, help="Path to the public key file, used to validate the reconstructed key.")
     signing.add_argument("share_paths", type=Path, nargs="+", help="Share paths used for the key reconstruction")
-    signing.add_argument("--output", type=Path, help="Signature destination (default: DOCUMENT.sig).")
+    signing.add_argument(
+        "--output", type=Path,
+        help="Signature destination (default: DOCUMENT_NAME.sig in the working directory).",
+    )
 
     # verification parser
     verification = actions.add_parser(name="verify", help="Verify a document using a signature and public key.")
@@ -142,7 +156,11 @@ def main(argv: list[str] | None = None) -> int:
                 document_path=args.document_path,
                 public_key_path=args.public_key_path,
                 share_paths=args.share_paths,
-                output_path=args.output if args.output else args.document_path.with_suffix(args.document_path.suffix + ".sig")
+                output_path=(
+                    args.output
+                    if args.output is not None
+                    else Path(args.document_path.name + ".sig")
+                ),
             )
             return 0
         elif args.action == "verify":
