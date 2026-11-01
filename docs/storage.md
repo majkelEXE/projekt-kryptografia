@@ -254,90 +254,21 @@ implemented by this function.
 
 ## Tests
 
-Run the repository's test suite from the repository root in the configured
-virtual environment:
+Run the suite from the repository root in the configured virtual environment:
 
 ```sh
 python3 -m pytest client/tests -q
 ```
 
-The storage tests cover preserving document bytes, reloading signatures and
-public keys for verification, and share-file round trips. They also check
-invalid inputs, file access errors, and refusal to overwrite existing files.
+| Test module | Contract covered |
+| --- | --- |
+| [test_documents.py](../client/tests/test_documents.py) | Empty files, arbitrary binary bytes, mixed line endings, and string/Path input. |
+| [test_public_key_storage.py](../client/tests/test_public_key_storage.py) | PEM identity on all supported curves, unsupported key rejection, validation before creation, existing-file and symlink protection, write/close cleanup, and preservation of the original error when cleanup fails. |
+| [test_signature_storage.py](../client/tests/test_signature_storage.py) | Exact DER byte round trips, malformed DER rejection, validation before creation, and existing-file and symlink protection. |
+| [test_share_storage.py](../client/tests/test_share_storage.py) | Share round trips, POSIX owner-only permissions, existing-path protection, write/close cleanup, input validation, and bounded reads of oversized files. |
+| [test_demo_generation.py](../client/tests/test_demo_generation.py) | New and existing directories, output collisions, repeated generation, cleanup of failed public-key/share exports, and preservation of directories created by another process. |
+| [test_demo_signing.py](../client/tests/test_demo_signing.py) | Local generate/sign/verify flow, default and explicit signature destinations, invalid shares, modified verification inputs, and CLI exit codes. |
 
-### Document reading tests
-
-- empty files, all byte values and mixed line endings preserved
-- string and `Path` paths supported
-- missing document raises `FileNotFoundError`
-- directory passed as a document raises `IsADirectoryError`
-
-### Signature export tests
-
-- string and `Path` output paths supported
-- exported signature bytes match the original signature
-- original document bytes remain unchanged
-- reloaded signature verifies for the original document
-- modified document and unrelated public key rejected after reloading the signature
-- existing output file rejected and its contents preserved
-- empty and malformed DER signatures rejected before file creation
-- non-bytes signature rejected before file creation
-- missing parent directory raises `FileNotFoundError`
-
-### Signature reading tests
-
-- exported signatures read unchanged using string and `Path` paths
-- reloaded signature verifies for the original document
-- modified document and unrelated public key rejected after reading the signature
-- empty and malformed DER signatures rejected without changing the file
-- missing signature raises `FileNotFoundError`
-- directory passed as a signature raises `IsADirectoryError`
-- unsupported path types rejected
-
-### Public-key export tests
-
-- string and `Path` output paths supported
-- P-256, P-384 and P-521 public keys preserved after PEM export and reload
-- public-key fingerprint preserved after export and reload
-- reloaded public key verifies the signature and rejects a modified document
-- existing output file rejected and its contents preserved
-- invalid public-key types and private keys rejected before file creation
-- missing parent directory raises `FileNotFoundError`
-- existing symbolic links rejected without changing their targets
-- newly created public-key file removed after simulated write or close failures
-
-### Public-key import tests
-
-- exported P-256, P-384 and P-521 keys imported using string and `Path` paths
-- imported key preserves the public coordinates, curve and fingerprint
-- imported key verifies the signature and rejects a modified document
-- empty and malformed PEM rejected without changing the file
-- unsupported curves rejected
-- RSA and Ed25519 public keys rejected
-- private-key PEM rejected
-- missing public key raises `FileNotFoundError`
-- directory passed as a public key raises `IsADirectoryError`
-- unsupported path types rejected
-
-### Share-file tests
-
-- string and `Path` paths supported during export and reading
-- exported bytes match `serialize_share()` and the reloaded share equals the original
-- POSIX share-file permissions exclude access for group and others
-- existing files and symbolic-link destinations rejected without changing them
-- invalid shares rejected before file creation
-- partial file removed after a simulated write failure
-- empty, malformed, and oversized files rejected without changing their contents
-- missing files and parent directories raise `FileNotFoundError`
-- unsupported path types rejected during reading and export
-
-### Key-generation demo tests
-
-- new and existing directories accepted, with unrelated files preserved
-- output collisions and repeated generation preserve existing files
-- failed public-key and share exports clean up newly created outputs
-- existing directories, including those created concurrently, retained on failure
-- generated shares reconstruct a key that signs and verifies a document
 
 ## Integration limits
 

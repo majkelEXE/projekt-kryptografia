@@ -439,76 +439,20 @@ share's origin, integrity, or association with a trusted public key.
 
 ## Tests
 
-Run the repository's test suite from the repository root in the configured
-virtual environment:
+Run the suite from the repository root in the configured virtual environment:
 
 ```sh
 python3 -m pytest client/tests -q
 ```
 
-The signing workflow tests cover reading binary document bytes, reconstruction
-from every sufficient subset of five shares, public-key validation, signing,
-and verification on P-256, P-384, and P-521. They exercise minimum and maximum
-valid private scalars and reject below-threshold subsets. Signature tests also
-check library interoperability, document/signature tampering, unrelated keys,
-malformed DER, and signatures made with the wrong hash algorithm.
+| Test module | Contract covered |
+| --- | --- |
+| [test_keys.py](../client/tests/test_keys.py) | Supported curves, key-pair generation, scalar conversion, invalid scalar types, scalar boundaries on all supported curves, curve group orders, fixed fingerprint vectors, and rejection of unrelated keys. |
+| [test_sss.py](../client/tests/test_sss.py) | Public splitting and reconstruction APIs, independent polynomial vectors, every sufficient subset of small share sets, thresholds from 1 to n, and malformed or incompatible shares. |
+| [test_signatures.py](../client/tests/test_signatures.py) | ECDSA/SHA-256 interoperability in both directions, empty and binary documents, tampering, unrelated keys, malformed DER, and invalid API argument roles. |
+| [test_serialization.py](../client/tests/test_serialization.py) | Version 1 JSON schema, large integers on all supported curves, canonical hexadecimal values, metadata validation, duplicate fields, Unicode, and the exact size boundary. |
+| [test_signing_workflow.py](../client/tests/test_signing_workflow.py) | Binary document reading, serialized-share reconstruction, public-key validation, signing, verification, and changed-document rejection at the minimum and maximum valid scalars on P-256, P-384, and P-521. |
 
-### Signing and verifying tests
-
-- signatures verify with both the library method and `verify()`
-- empty documents, text bytes and all byte values supported
-- modified document bytes rejected
-- unrelated public key rejected
-- modified signature rejected
-- empty and malformed DER signatures rejected
-- non-bytes documents rejected during signing and verification
-- public key passed to `sign()` and private key passed to `verify()` rejected
-- non-bytes signature rejected during verification
-- signatures created directly by the library accepted
-- signatures created with SHA-384 instead of SHA-256 rejected
-
-### Key operations tests
-
-- default curve (P-256)
-- generated keys form a pair and use the requested curve
-- unsupported curves rejected during generation, scalar conversion and field selection
-- invalid curve types rejected during generation, scalar conversion and field selection
-- each pair is unique
-- private key to integer matches the library's private scalar and a known scalar
-- private key to integer and back preserves the private key, public key and curve
-- integer to private key defaults to P-256
-- nonpositive and noninteger private scalars rejected
-- P-256 group order rejected as a private scalar
-- field modulus matches the selected curve's group order
-- public-key fingerprint is stable, 64 characters long and lowercase
-- different public keys have different fingerprints
-- fingerprints distinguish the same private scalar on different curves
-- invalid public-key types rejected during fingerprinting
-- reconstructed private key accepted when it matches the expected public key
-- unrelated private key rejected during validation
-- same private scalar on a different curve rejected during validation
-
-### SSS tests
-
-- modular inversion, division, polynomial evaluation, and share-point generation
-- nonzero leading coefficients and distinct nonzero coordinates
-- split/reconstruct round trips, including threshold `1`
-- invalid counts, types, field values, and coordinate ranges rejected
-- empty, insufficient, duplicate, and incompatible shares rejected
-- repeated coordinates and mismatched thresholds, fields, or key IDs rejected
-
-### Share serialization tests
-
-- P-256, P-384, and P-521 round trips preserve large coordinates and all metadata
-- zero `y`, threshold `1`, and Unicode key IDs preserved
-- decoded shares reconstruct a key that signs and verifies a document
-- non-`Share` inputs and invalid share types or values rejected during encoding
-- non-bytes inputs, malformed UTF-8 or JSON, non-object JSON, and excessive nesting rejected
-- missing, extra, and duplicate fields rejected
-- unsupported formats, versions, curves, and mismatched curve/field pairs rejected
-- noncanonical hexadecimal values and coordinates at the field boundary rejected
-- booleans, floating-point thresholds, empty key IDs, and invalid Unicode rejected
-- the 4096-byte limit enforced during encoding and decoding
 
 ## Integration limits
 

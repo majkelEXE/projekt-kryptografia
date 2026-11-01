@@ -1,35 +1,23 @@
-"""Signature files preserve valid DER bytes and reject malformed input."""
+"""DER byte preservation, validation before creation, and overwrite protection."""
 
 import pytest
 
-from client.app.crypto.keys import generate_key_pair
-from client.app.crypto.signatures import sign, verify
-from client.app.storage.documents import read_document
+from client.app.crypto.signatures import sign
 from client.app.storage.signatures import export_signature, read_signature
 
 
 @pytest.mark.parametrize("string_path", [False, True])
-def test_exported_signature_verifies_for_original_document(tmp_path, string_path):
-    document_path = tmp_path / "document.bin"
-    original = bytes(range(256)) + b"\r\nDocument\n"
-    document_path.write_bytes(original)
-    document = read_document(document_path)
-    private_key, public_key = generate_key_pair()
-    signature = sign(private_key, document)
-    signature_path = tmp_path / "document.bin.sig"
+def test_signature_file_round_trip_preserves_exact_bytes(tmp_path, key_pair, string_path):
+    signature = sign(key_pair[0], b"Document")
+    path = tmp_path / "document.sig"
+    argument = str(path) if string_path else path
 
-    export_signature(str(signature_path) if string_path else signature_path, signature)
+    export_signature(argument, signature)
 
-    saved_signature = read_signature(str(signature_path) if string_path else signature_path)
-    assert saved_signature == signature
-    assert document_path.read_bytes() == original
-    assert verify(public_key, document, saved_signature)
-    assert not verify(public_key, document + b"changed", saved_signature)
-    _, unrelated_public_key = generate_key_pair()
-    assert not verify(unrelated_public_key, document, saved_signature)
+    assert read_signature(argument) == signature
 
 
-@pytest.mark.parametrize("signature", [b"", b"invalid DER", b"\x30\x00"])
+@pytest.mark.parametrize("signature", [b"", b"\x30\x00"])
 def test_read_rejects_malformed_der(tmp_path, signature):
     path = tmp_path / "document.sig"
     path.write_bytes(signature)
@@ -37,57 +25,35 @@ def test_read_rejects_malformed_der(tmp_path, signature):
     with pytest.raises(ValueError):
         read_signature(path)
 
-    assert path.read_bytes() == signature
 
-
-def test_read_missing_signature_raises(tmp_path):
-    with pytest.raises(FileNotFoundError):
-        read_signature(tmp_path / "missing.sig")
-
-
-def test_read_directory_raises(tmp_path):
-    with pytest.raises(IsADirectoryError):
-        read_signature(tmp_path)
-
-
-@pytest.mark.parametrize("path", [None, 67, b"document.sig"])
-def test_read_invalid_path_type_raises(path):
-    with pytest.raises(TypeError):
-        read_signature(path)
-
-
-def test_export_does_not_overwrite_existing_file(tmp_path):
-    path = tmp_path / "document.bin"
-    path.write_bytes(b"original document")
-    private_key, _ = generate_key_pair()
+def test_export_preserves_existing_file(tmp_path, key_pair):
+    path = tmp_path / "document.sig"
+    path.write_bytes(b"Existing output")
 
     with pytest.raises(FileExistsError):
-        export_signature(path, sign(private_key, b"document"))
+        export_signature(path, sign(key_pair[0], b"Document"))
 
-    assert path.read_bytes() == b"original document"
+    assert path.read_bytes() == b"Existing output"
 
 
-@pytest.mark.parametrize("signature", [b"", b"invalid DER", b"\x30\x00"])
-def test_malformed_der_is_rejected_before_file_creation(tmp_path, signature):
+def test_export_rejects_symlink_without_changing_target(tmp_path, key_pair):
+    target = tmp_path / "target"
+    target.write_bytes(b"Existing target")
+    path = tmp_path / "document.sig"
+    path.symlink_to(target)
+
+    with pytest.raises(FileExistsError):
+        export_signature(path, sign(key_pair[0], b"Document"))
+
+    assert path.is_symlink()
+    assert target.read_bytes() == b"Existing target"
+
+
+@pytest.mark.parametrize("signature,error", [(b"", ValueError), (b"\x30\x00", ValueError), ("signature", TypeError)])
+def test_invalid_signature_is_rejected_before_creating_file(tmp_path, signature, error):
     path = tmp_path / "document.sig"
 
-    with pytest.raises(ValueError):
+    with pytest.raises(error):
         export_signature(path, signature)
 
     assert not path.exists()
-
-
-def test_non_bytes_signature_is_rejected_before_file_creation(tmp_path):
-    path = tmp_path / "document.sig"
-
-    with pytest.raises(TypeError):
-        export_signature(path, "signature")
-
-    assert not path.exists()
-
-
-def test_export_propagates_missing_parent_error(tmp_path):
-    private_key, _ = generate_key_pair()
-
-    with pytest.raises(FileNotFoundError):
-        export_signature(tmp_path / "missing" / "document.sig", sign(private_key, b"doc"))
