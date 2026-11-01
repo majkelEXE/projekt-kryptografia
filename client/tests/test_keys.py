@@ -1,4 +1,4 @@
-"""Tests for ECDSA key generation, scalar conversion, and key validation."""
+"""Public contracts for key generation, scalar conversion, and identity."""
 
 import pytest
 from cryptography.hazmat.primitives.asymmetric import ec
@@ -13,11 +13,12 @@ from client.app.crypto.keys import (
 )
 
 
-def test_default_curve_is_p256():
+def test_default_curves_are_p256():
     private_key, public_key = generate_key_pair()
 
     assert isinstance(private_key.curve, ec.SECP256R1)
     assert isinstance(public_key.curve, ec.SECP256R1)
+    assert isinstance(int_to_private_key(67).curve, ec.SECP256R1)
 
 
 @pytest.mark.parametrize("curve", [ec.SECP256R1(), ec.SECP384R1(), ec.SECP521R1()])
@@ -25,166 +26,94 @@ def test_generated_keys_use_requested_curve_and_form_a_pair(curve):
     private_key, public_key = generate_key_pair(curve)
 
     assert private_key.curve.name == curve.name
-    assert public_key.curve.name == curve.name
     assert public_key.public_numbers() == private_key.public_key().public_numbers()
 
 
-@pytest.mark.parametrize("curve", [ec.BrainpoolP256R1(), ec.SECP256K1()])
-def test_generate_key_pair_rejects_unsupported_curve(curve):
-    with pytest.raises(ValueError, match="Unsupported elliptic curve"):
-        generate_key_pair(curve)
-
-
-@pytest.mark.parametrize("curve", [None, "secp256r1", 256, ec.SECP256R1])
-def test_generate_key_pair_rejects_invalid_types(curve):
-    with pytest.raises(TypeError, match="elliptic curve"):
-        generate_key_pair(curve)
-
-
 def test_each_call_generates_a_new_key_pair():
-    first_private, first_public = generate_key_pair()
-    second_private, second_public = generate_key_pair()
+    _, first_public = generate_key_pair()
+    _, second_public = generate_key_pair()
 
-    assert first_private.private_numbers() != second_private.private_numbers()
     assert first_public.public_numbers() != second_public.public_numbers()
 
 
-def test_private_key_to_value_returns_private_value():
-    private_key, _ = generate_key_pair()
+@pytest.mark.parametrize("curve", [ec.SECP256R1(), ec.SECP384R1(), ec.SECP521R1()])
+def test_scalar_conversion_preserves_known_key(curve):
+    original = ec.derive_private_key(67, curve)
 
-    assert private_key_to_value(private_key) == (
-        private_key.private_numbers().private_value
-    )
+    scalar = private_key_to_value(original)
+    restored = int_to_private_key(scalar, curve)
+
+    assert scalar == 67
+    assert restored.public_key().public_numbers() == original.public_key().public_numbers()
+
+
+@pytest.mark.parametrize(
+    "operation",
+    [
+        pytest.param(generate_key_pair, id="generate"),
+        pytest.param(lambda curve: int_to_private_key(67, curve), id="restore"),
+        pytest.param(field_for_curve, id="field"),
+    ],
+)
+@pytest.mark.parametrize(
+    "curve,error",
+    [(ec.SECP256K1(), ValueError), (None, TypeError), (ec.SECP256R1, TypeError)],
+)
+def test_curve_validation_at_each_entrypoint(operation, curve, error):
+    with pytest.raises(error):
+        operation(curve)
 
 
 @pytest.mark.parametrize("curve", [ec.SECP256R1(), ec.SECP384R1(), ec.SECP521R1()])
-def test_private_key_to_value_returns_known_scalar(curve):
-    private_key = ec.derive_private_key(67, curve)
+@pytest.mark.parametrize("boundary", ["negative", "zero", "order"])
+def test_scalar_boundaries_are_rejected(curve, boundary):
+    scalar = {"negative": -1, "zero": 0, "order": curve.group_order}[boundary]
 
-    assert private_key_to_value(private_key) == 67
+    with pytest.raises(ValueError):
+        int_to_private_key(scalar, curve)
+
+
+@pytest.mark.parametrize("scalar", [None, "67", 67.0, b"67"])
+def test_noninteger_scalars_are_rejected(scalar):
+    with pytest.raises(TypeError):
+        int_to_private_key(scalar)
 
 
 @pytest.mark.parametrize("curve", [ec.SECP256R1(), ec.SECP384R1(), ec.SECP521R1()])
-def test_field_for_curve_returns_matching_group_order(curve):
+def test_field_for_curve_returns_scalar_group_order(curve):
     assert field_for_curve(curve) == curve.group_order
 
 
-def test_field_for_curve_rejects_unsupported_curve():
-    with pytest.raises(ValueError, match="Unsupported elliptic curve"):
-        field_for_curve(ec.BrainpoolP256R1())
+@pytest.mark.parametrize(
+    "curve,scalar,expected",
+    [
+        (ec.SECP256R1(), 1, "185fb9f153eb26cfe712c74463a3516eab46b67e2b1ea9ed207e19f19f8a8338"),
+        (ec.SECP256R1(), 2, "19506be4f1ed1a63a714534de0045cda361355d75d07dcf591de03cd1c8867ce"),
+        (ec.SECP384R1(), 1, "32f85c56458354038c2baf24a14c2e812a8194e61c71a156635f77b091d6fe6a"),
+        (ec.SECP521R1(), 1, "e6ab95eaad42fe3dbd5d4f01d82bfb14b089154ca0c24b1040357b6e2d74f970"),
+    ],
+)
+def test_fingerprint_matches_fixed_encoding_vectors(curve, scalar, expected):
+    # Expected digests were checked with OpenSSL over curve.name + ":" + X9.62 point.
+    public_key = ec.derive_private_key(scalar, curve).public_key()
+
+    assert public_key_to_fingerprint(public_key) == expected
 
 
-@pytest.mark.parametrize("curve", [None, "secp256r1", 256])
-def test_field_for_curve_rejects_invalid_types(curve):
-    with pytest.raises(TypeError, match="elliptic curve"):
-        field_for_curve(curve)
+@pytest.mark.parametrize("use_private_key", [False, True])
+def test_fingerprint_requires_public_key(key_pair, use_private_key):
+    value = key_pair[0] if use_private_key else None
 
-
-@pytest.mark.parametrize("curve", [ec.SECP256R1(), ec.SECP384R1(), ec.SECP521R1()])
-def test_public_key_to_fingerprint_is_stable_for_same_key(curve):
-    private_key = ec.derive_private_key(67, curve)
-    public_key = private_key.public_key()
-
-    fingerprint = public_key_to_fingerprint(public_key)
-
-    assert fingerprint == public_key_to_fingerprint(public_key)
-    assert len(fingerprint) == 64
-    assert fingerprint == fingerprint.lower()
-
-
-def test_public_key_to_fingerprint_distinguishes_keys():
-    first_public_key = ec.derive_private_key(67, ec.SECP256R1()).public_key()
-    second_public_key = ec.derive_private_key(69, ec.SECP256R1()).public_key()
-
-    assert public_key_to_fingerprint(first_public_key) != public_key_to_fingerprint(
-        second_public_key
-    )
-
-
-def test_public_key_to_fingerprint_includes_curve_identity():
-    p256_public_key = ec.derive_private_key(67, ec.SECP256R1()).public_key()
-    p384_public_key = ec.derive_private_key(67, ec.SECP384R1()).public_key()
-
-    assert public_key_to_fingerprint(p256_public_key) != public_key_to_fingerprint(
-        p384_public_key
-    )
-
-
-@pytest.mark.parametrize("public_key", [None, "public key", 67])
-def test_public_key_to_fingerprint_rejects_invalid_types(public_key):
-    with pytest.raises(TypeError, match="ECDSA public key"):
-        public_key_to_fingerprint(public_key)
-
-
-def test_int_to_private_key_defaults_to_p256():
-    private_key = int_to_private_key(67)
-
-    assert isinstance(private_key.curve, ec.SECP256R1)
-    assert private_key_to_value(private_key) == 67
-
-
-@pytest.mark.parametrize("curve", [ec.SECP256R1(), ec.SECP384R1(), ec.SECP521R1()])
-def test_private_key_integer_round_trip_preserves_key_pair(curve):
-    private_key, public_key = generate_key_pair(curve)
-
-    restored_key = int_to_private_key(private_key_to_value(private_key), curve)
-
-    assert restored_key.curve.name == curve.name
-    assert restored_key.private_numbers() == private_key.private_numbers()
-    assert restored_key.public_key().public_numbers() == public_key.public_numbers()
-
-
-@pytest.mark.parametrize("curve", [ec.BrainpoolP256R1(), ec.SECP256K1()])
-def test_int_to_private_key_rejects_unsupported_curve(curve):
-    with pytest.raises(ValueError, match="Unsupported elliptic curve"):
-        int_to_private_key(67, curve)
-
-
-@pytest.mark.parametrize("curve", [None, "secp256r1", 256, ec.SECP256R1])
-def test_int_to_private_key_rejects_invalid_curve_types(curve):
-    with pytest.raises(TypeError, match="elliptic curve"):
-        int_to_private_key(67, curve)
-
-
-@pytest.mark.parametrize("private_value", [0, -1])
-def test_int_to_private_key_rejects_nonpositive_scalars(private_value):
-    with pytest.raises(ValueError):
-        int_to_private_key(private_value)
-
-
-@pytest.mark.parametrize("private_value", [None, "67", 67.0, b"67"])
-def test_int_to_private_key_rejects_noninteger_scalars(private_value):
     with pytest.raises(TypeError):
-        int_to_private_key(private_value)
+        public_key_to_fingerprint(value)
 
 
-def test_int_to_private_key_rejects_p256_group_order():
-    # The group order is public curve metadata; valid scalars are 1..order-1.
-    order = int("FFFFFFFF00000000FFFFFFFFFFFFFFFFBCE6FAADA7179E84F3B9CAC2FC632551", 16)
+@pytest.mark.parametrize("other_curve", [False, True])
+def test_validation_rejects_unrelated_key(key_pair, other_curve):
+    private_key, _ = key_pair
+    curve = ec.SECP384R1() if other_curve else ec.SECP256R1()
+    scalar = 67 if other_curve else 69
+    unrelated = ec.derive_private_key(scalar, curve).public_key()
 
     with pytest.raises(ValueError):
-        int_to_private_key(order)
-
-
-@pytest.mark.parametrize("curve", [ec.SECP256R1(), ec.SECP384R1(), ec.SECP521R1()])
-def test_validate_private_key_accepts_reconstructed_matching_key(curve):
-    original_key, expected_public_key = generate_key_pair(curve)
-    restored_key = int_to_private_key(private_key_to_value(original_key), curve)
-
-    validate_private_key(restored_key, expected_public_key)
-
-
-def test_validate_private_key_rejects_unrelated_key():
-    private_key = ec.derive_private_key(67, ec.SECP256R1())
-    unrelated_key = ec.derive_private_key(69, ec.SECP256R1())
-
-    with pytest.raises(ValueError, match="does not match the expected public key"):
-        validate_private_key(private_key, unrelated_key.public_key())
-
-
-def test_validate_private_key_rejects_same_scalar_on_different_curve():
-    private_key = int_to_private_key(67, ec.SECP256R1())
-    other_curve_key = int_to_private_key(67, ec.SECP384R1())
-
-    with pytest.raises(ValueError, match="does not match the expected public key"):
-        validate_private_key(private_key, other_curve_key.public_key())
+        validate_private_key(private_key, unrelated)

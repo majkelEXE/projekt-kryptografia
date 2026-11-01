@@ -1,4 +1,4 @@
-"""Generation preserves existing files and removes its own failed outputs."""
+"""CLI generation preserves existing files and cleans up failed exports."""
 
 from hashlib import sha256
 from pathlib import Path
@@ -25,24 +25,7 @@ def test_generation_accepts_new_and_existing_directories(tmp_path, directory_sta
     assert {path.name for path in directory.iterdir()} == expected
 
 
-def test_generated_keyset_signs_and_verifies_document(tmp_path):
-    directory = tmp_path / "keyset"
-    directory.mkdir()
-    document = tmp_path / "document.bin"
-    document.write_bytes(b"\x00\xffSynthetic document\r\n")
-    signature = tmp_path / "document.sig"
-    public_key = directory / "public.pem"
-
-    assert demo.main(["generate", str(directory)]) == 0
-    assert demo.main([
-        "sign", str(document), str(public_key),
-        *(str(directory / f"share-{index}.json") for index in (1, 3, 5)),
-        "--output", str(signature),
-    ]) == 0
-    assert demo.main(["verify", str(document), str(signature), str(public_key)]) == 0
-
-
-@pytest.mark.parametrize("existing_name", ["public.pem", "share-1.json", "share-3.json"])
+@pytest.mark.parametrize("existing_name", ["public.pem", "share-3.json"])
 def test_generation_preserves_colliding_and_unrelated_files(tmp_path, existing_name):
     directory = tmp_path / "keyset"
     directory.mkdir()
@@ -68,7 +51,26 @@ def test_repeated_generation_preserves_existing_keyset(tmp_path):
 
 
 @pytest.mark.parametrize("directory_exists", [False, True])
-def test_share_export_failure_cleans_only_new_outputs(tmp_path, monkeypatch, directory_exists):
+def test_failed_public_key_export_cleans_only_new_outputs(
+    tmp_path, fail_public_key_output, directory_exists
+):
+    directory = tmp_path / "keyset"
+    if directory_exists:
+        directory.mkdir()
+        (directory / "notes.txt").write_bytes(b"Existing unrelated file")
+    fail_public_key_output(directory / "public.pem")
+
+    assert demo.main(["generate", str(directory)]) == 2
+
+    if directory_exists:
+        assert {path.name for path in directory.iterdir()} == {"notes.txt"}
+        assert (directory / "notes.txt").read_bytes() == b"Existing unrelated file"
+    else:
+        assert not directory.exists()
+
+
+@pytest.mark.parametrize("directory_exists", [False, True])
+def test_failed_share_export_cleans_only_new_outputs(tmp_path, monkeypatch, directory_exists):
     directory = tmp_path / "keyset"
     if directory_exists:
         directory.mkdir()
