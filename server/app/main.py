@@ -5,12 +5,15 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
-from server.app.database import init_db
+from server.app.database import SessionLocal, init_db
+from server.app.seed import seed_users
 
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     init_db()
+    with SessionLocal() as db:
+        seed_users(db)
     yield
 
 
