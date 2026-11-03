@@ -52,13 +52,13 @@ def test_repeated_generation_preserves_existing_keyset(tmp_path):
 
 @pytest.mark.parametrize("directory_exists", [False, True])
 def test_failed_public_key_export_cleans_only_new_outputs(
-    tmp_path, fail_public_key_output, directory_exists
+    tmp_path, fail_exclusive_output, directory_exists
 ):
     directory = tmp_path / "keyset"
     if directory_exists:
         directory.mkdir()
         (directory / "notes.txt").write_bytes(b"Existing unrelated file")
-    fail_public_key_output(directory / "public.pem")
+    fail_exclusive_output(directory / "public.pem")
 
     assert demo.main(["generate", str(directory)]) == 2
 
@@ -132,3 +132,28 @@ def test_failure_preserves_directory_created_by_another_process(tmp_path, monkey
 
     assert directory.is_dir()
     assert list(directory.iterdir()) == []
+
+
+def test_failure_removes_created_parent_directories(tmp_path, monkeypatch):
+    parent = tmp_path / "new-parent"
+    directory = parent / "nested" / "keyset"
+
+    def failing_key_generation():
+        raise OSError("Simulated key generation failure")
+
+    monkeypatch.setattr(demo, "generate_key_pair", failing_key_generation)
+
+    assert demo.main(["generate", str(directory)]) == 2
+
+    assert not parent.exists()
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_generation_creates_parent_directories_with_owner_only_access(tmp_path):
+    parent = tmp_path / "new-parent"
+    directory = parent / "keyset"
+
+    assert demo.main(["generate", str(directory)]) == 0
+
+    for path in (parent, directory):
+        assert path.stat().st_mode & 0o077 == 0

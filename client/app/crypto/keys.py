@@ -9,7 +9,7 @@ from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 _SUPPORTED_CURVES = {"secp256r1", "secp384r1", "secp521r1"}
 
 
-def _validate_curve(curve: ec.EllipticCurve) -> None:
+def validate_curve(curve: ec.EllipticCurve) -> None:
     """Reject invalid curve arguments and curves unsupported by the project."""
     if not isinstance(curve, ec.EllipticCurve):
         raise TypeError("Curve must be an elliptic curve.")
@@ -21,7 +21,7 @@ def generate_key_pair(
     curve: ec.EllipticCurve = ec.SECP256R1(),
 ) -> tuple[ec.EllipticCurvePrivateKey, ec.EllipticCurvePublicKey]:
     """Return a new ECDSA key pair for supported curves (default P-256)."""
-    _validate_curve(curve)
+    validate_curve(curve)
     private_key = ec.generate_private_key(curve)
     return private_key, private_key.public_key()
 
@@ -30,6 +30,8 @@ def private_key_to_value(
     private_key: ec.EllipticCurvePrivateKey,
 ) -> int:
     """Convert a private key object to an integer."""
+    if not isinstance(private_key, ec.EllipticCurvePrivateKey):
+        raise TypeError("Private key must be an ECDSA private key.")
     return private_key.private_numbers().private_value
 
 
@@ -37,13 +39,13 @@ def int_to_private_key(
     private_value: int, curve: ec.EllipticCurve = ec.SECP256R1()
 ) -> ec.EllipticCurvePrivateKey:
     """Restore a private key for supported curves (default P-256)."""
-    _validate_curve(curve)
+    validate_curve(curve)
     return ec.derive_private_key(private_value, curve)
 
 
 def field_for_curve(curve: ec.EllipticCurve) -> int:
     """Return the SSS field modulus matching a supported ECDSA curve."""
-    _validate_curve(curve)
+    validate_curve(curve)
     return curve.group_order
 
 
@@ -67,5 +69,9 @@ def validate_private_key(
     expected_public_key: ec.EllipticCurvePublicKey,
 ) -> None:
     """Reject a private key that does not match the expected public key."""
+    if not isinstance(private_key, ec.EllipticCurvePrivateKey):
+        raise TypeError("Private key must be an ECDSA private key.")
+    if not isinstance(expected_public_key, ec.EllipticCurvePublicKey):
+        raise TypeError("Expected public key must be an ECDSA public key.")
     if private_key.public_key().public_numbers() != expected_public_key.public_numbers():
         raise ValueError("Reconstructed key does not match the expected public key.")

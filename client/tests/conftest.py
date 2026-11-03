@@ -45,7 +45,7 @@ def failing_writer():
 
 
 @pytest.fixture
-def fail_public_key_output(monkeypatch, failing_writer):
+def fail_exclusive_output(monkeypatch, failing_writer):
     real_open = Path.open
 
     def install(path, failure_stage="write"):

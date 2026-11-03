@@ -1,6 +1,7 @@
 """Read and export unencrypted share JSON files"""
 
 import os
+from contextlib import suppress
 from os import PathLike
 from pathlib import Path
 
@@ -24,9 +25,19 @@ def export_share(path: str | PathLike[str], share: Share) -> None:
     encoded = serialize_share(share)
     destination = Path(path)
     descriptor = os.open(destination, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    # Only clean up after exclusive creation has succeeded.
     try:
-        with os.fdopen(descriptor, "wb") as output:
+        output = os.fdopen(descriptor, "wb")
+    except BaseException:
+        os.close(descriptor)
+        with suppress(OSError):
+            destination.unlink(missing_ok=True)
+        raise
+    try:
+        with output:
             output.write(encoded)
     except BaseException:
-        destination.unlink(missing_ok=True)
+        # Keep the original error if cleanup fails.
+        with suppress(OSError):
+            destination.unlink(missing_ok=True)
         raise

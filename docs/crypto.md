@@ -97,9 +97,11 @@ private_key_to_value(
 
 **Returns:** The private scalar as an integer.
 
+**Errors:** Raises `TypeError` when `private_key` is not an ECDSA private key.
+
 **Security:** The integer contains the complete private key material, which cannot be exposed.
 
-### `int_to_private_key`s
+### `int_to_private_key`
 
 Restores a private key from an integer scalar and the specified curve.
 
@@ -191,8 +193,29 @@ validate_private_key(
 
 **Returns:** `None`
 
-**Errors:** Raises `ValueError` with the message
-`Reconstructed key does not match the expected public key.` if the keys differ.
+**Errors:** Raises `TypeError` when `private_key` is not an ECDSA private key
+or `expected_public_key` is not an ECDSA public key. Raises `ValueError` with the
+message `Reconstructed key does not match the expected public key.` if the keys
+differ.
+
+### `validate_curve`
+
+Checks that a curve is supported by the project.
+
+```python
+validate_curve(
+    curve: ec.EllipticCurve,
+) -> None
+```
+
+| Parameter | Type | Description |
+| --- | --- | --- |
+| `curve` | `ec.EllipticCurve` | Curve to check, for example the curve of an imported public key. |
+
+**Returns:** `None` for P-256 (`secp256r1`), P-384 (`secp384r1`) and P-521 (`secp521r1`).
+
+**Errors:** Raises `TypeError` for a non-elliptic-curve argument and
+`ValueError` for an unsupported curve.
 
 
 ## Share representation
@@ -447,7 +470,7 @@ python3 -m pytest client/tests -q
 
 | Test module | Contract covered |
 | --- | --- |
-| [test_keys.py](../client/tests/test_keys.py) | Supported curves, key-pair generation, scalar conversion, invalid scalar types, scalar boundaries on all supported curves, curve group orders, fixed fingerprint vectors, and rejection of unrelated keys. |
+| [test_keys.py](../client/tests/test_keys.py) | Supported curves, key-pair generation, scalar conversion, invalid scalar types, scalar boundaries on all supported curves, curve group orders, fixed fingerprint vectors, rejection of unrelated keys, and key-type checks in conversion and validation. |
 | [test_sss.py](../client/tests/test_sss.py) | Public splitting and reconstruction APIs, independent polynomial vectors, every sufficient subset of small share sets, thresholds from 1 to n, and malformed or incompatible shares. |
 | [test_signatures.py](../client/tests/test_signatures.py) | ECDSA/SHA-256 interoperability in both directions, empty and binary documents, tampering, unrelated keys, malformed DER, and invalid API argument roles. |
 | [test_serialization.py](../client/tests/test_serialization.py) | Version 1 JSON schema, large integers on all supported curves, canonical hexadecimal values, metadata validation, duplicate fields, Unicode, and the exact size boundary. |

@@ -90,9 +90,9 @@ def test_export_rejects_invalid_key_before_creating_file(tmp_path, key_pair, use
 
 
 @pytest.mark.parametrize("failure_stage", ["write", "close"])
-def test_export_removes_failed_output(tmp_path, key_pair, fail_public_key_output, failure_stage):
+def test_export_removes_failed_output(tmp_path, key_pair, fail_exclusive_output, failure_stage):
     path = tmp_path / "public.pem"
-    fail_public_key_output(path, failure_stage)
+    fail_exclusive_output(path, failure_stage)
 
     with pytest.raises(OSError, match=f"Simulated {failure_stage} failure"):
         export_public_key(path, key_pair[1])
@@ -101,10 +101,10 @@ def test_export_removes_failed_output(tmp_path, key_pair, fail_public_key_output
 
 
 def test_cleanup_failure_preserves_original_export_error(
-    tmp_path, monkeypatch, key_pair, fail_public_key_output
+    tmp_path, monkeypatch, key_pair, fail_exclusive_output
 ):
     path = tmp_path / "public.pem"
-    fail_public_key_output(path)
+    fail_exclusive_output(path)
 
     def failing_unlink(self, *args, **kwargs):
         raise PermissionError("Simulated cleanup failure")
