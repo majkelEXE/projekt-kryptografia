@@ -5,14 +5,14 @@ from fastapi import APIRouter
 from server.app.database import DbSession
 from server.app.placeholders import not_implemented
 from server.app.schemas import PublicKeyOut, UserOut
-from server.app.security import AdminUser, CurrentUser
+from server.app.security import CurrentUser
 
 router = APIRouter(prefix="/users", tags=["users"])
 
 
 @router.get("", response_model=list[UserOut])
-def list_users(admin: AdminUser, db: DbSession) -> list[UserOut]:
-    """List all accounts for the admin panel and group creation."""
+def list_users(user: CurrentUser, db: DbSession) -> list[UserOut]:
+    """List all accounts that can be invited to a group."""
     not_implemented()
 
 

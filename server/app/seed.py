@@ -4,16 +4,10 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from server.app.config import settings
-from server.app.models import Role, User
+from server.app.models import User
 from server.app.security import hash_password
 
-SEED_USERS: tuple[tuple[str, Role], ...] = (
-    ("admin", Role.ADMIN),
-    ("maciej", Role.USER),
-    ("piotr", Role.USER),
-    ("mateusz", Role.USER),
-    ("michal", Role.USER),
-)
+SEED_USERNAMES: tuple[str, ...] = ("maciej", "piotr", "mateusz", "michal")
 
 
 def seed_users(db: Session) -> None:
@@ -22,11 +16,7 @@ def seed_users(db: Session) -> None:
         return
 
     db.add_all(
-        User(
-            username=username,
-            password_hash=hash_password(settings.seed_password),
-            role=role,
-        )
-        for username, role in SEED_USERS
+        User(username=username, password_hash=hash_password(settings.seed_password))
+        for username in SEED_USERNAMES
     )
     db.commit()

@@ -13,7 +13,6 @@ from pydantic import Base64Bytes, BaseModel, Field
 from server.app.models import (
     Decision,
     GroupStatus,
-    Role,
     ShareStatus,
     SignRequestStatus,
 )
@@ -34,7 +33,6 @@ class TokenResponse(BaseModel):
 class UserOut(BaseModel):
     id: int
     username: str
-    role: Role
     has_identity_key: bool
     online: bool = False
 
@@ -130,10 +128,6 @@ class SignRequestDetail(SignRequestSummary):
     doc_content: Base64Bytes
     responses: list[SignResponseOut]
     envelopes: list[ApprovalEnvelopeOut] = []
-
-
-class AuditEntry(SignRequestSummary):
-    responses: list[SignResponseOut]
 
 
 class SignRequestRole(StrEnum):

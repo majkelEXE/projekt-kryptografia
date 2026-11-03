@@ -32,11 +32,6 @@ def _str_enum(enum_class: type[StrEnum]) -> Enum:
     )
 
 
-class Role(StrEnum):
-    ADMIN = "admin"
-    USER = "user"
-
-
 class GroupStatus(StrEnum):
     AWAITING_KEY = "awaiting_key"
     DISTRIBUTING = "distributing"
@@ -67,7 +62,6 @@ class User(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     username: Mapped[str] = mapped_column(String(64), unique=True)
     password_hash: Mapped[str] = mapped_column(String(255))
-    role: Mapped[Role] = mapped_column(_str_enum(Role))
     identity_public_key: Mapped[str | None] = mapped_column(Text)
 
 

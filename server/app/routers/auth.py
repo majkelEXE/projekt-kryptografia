@@ -18,7 +18,7 @@ def login(body: LoginRequest, db: DbSession) -> TokenResponse:
 
 @router.get("/me", response_model=UserOut)
 def me(user: CurrentUser) -> UserOut:
-    """Return the logged-in user's account and role."""
+    """Return the logged-in user's account."""
     not_implemented()
 
 
