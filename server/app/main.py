@@ -6,6 +6,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 from server.app.database import SessionLocal, init_db
+from server.app.routers import audit, auth, groups, sign_requests, users
 from server.app.seed import seed_users
 
 
@@ -18,6 +19,9 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
 
 
 app = FastAPI(title="SSS Group Signing Server", version="0.1.0", lifespan=lifespan)
+
+for module in (auth, users, groups, sign_requests, audit):
+    app.include_router(module.router)
 
 
 @app.get("/health")
