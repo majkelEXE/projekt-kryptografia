@@ -100,7 +100,10 @@ export_signature(
 must already exist. The signature must have valid DER encoding.
 
 **Returns:** `None`. The signature bytes are written unchanged to the output file.
-Type and DER validation happen before the destination is created.
+Type and DER validation happen before the destination is created. The file is
+created exclusively; existing paths, including symbolic links, are rejected. If
+writing or closing fails, the function attempts to remove the file it just
+created and propagates the original error.
 
 **Errors:** Raises `TypeError` for a non-bytes signature and `ValueError` for
 malformed DER. Existing destinations raise `FileExistsError`; other filesystem
@@ -239,14 +242,16 @@ including supported field, coordinate ranges, and the 4096-byte encoded limit.
 Validation and serialization happen before the destination is created.
 The file is created exclusively using `O_CREAT | O_EXCL`; an existing path,
 including a symbolic link, is rejected. On POSIX, creation requests mode `0o600`
-(owner read/write), subject to the process umask. If writing or closing fails,
-the function attempts to remove the newly created file.
+(owner read/write), subject to the process umask. If opening the file object,
+writing or closing fails, the function closes the descriptor if needed, attempts
+to remove the newly created file and propagates the original error.
 
 **Errors:** Propagates `TypeError` or `ValueError` from `serialize_share()` for
 invalid share types, values, metadata, or encoded size. A key ID that cannot be
 UTF-8 encoded raises `UnicodeEncodeError`, a subclass of `ValueError`.
 Unsupported path types raise `TypeError`. Existing destinations raise
-`FileExistsError`; other filesystem errors, including cleanup errors, propagate.
+`FileExistsError`; other filesystem errors propagate. Cleanup errors are
+suppressed so that they do not replace the original error.
 
 **Security:** File permissions restrict access on POSIX, but the file remains
 plaintext. Password-based share encryption and integrity protection are not
@@ -264,9 +269,9 @@ python3 -m pytest client/tests -q
 | --- | --- |
 | [test_documents.py](../client/tests/test_documents.py) | Empty files, arbitrary binary bytes, mixed line endings, and string/Path input. |
 | [test_public_key_storage.py](../client/tests/test_public_key_storage.py) | PEM identity on all supported curves, unsupported key rejection, validation before creation, existing-file and symlink protection, write/close cleanup, and preservation of the original error when cleanup fails. |
-| [test_signature_storage.py](../client/tests/test_signature_storage.py) | Exact DER byte round trips, malformed DER rejection, validation before creation, and existing-file and symlink protection. |
-| [test_share_storage.py](../client/tests/test_share_storage.py) | Share round trips, POSIX owner-only permissions, existing-path protection, write/close cleanup, input validation, and bounded reads of oversized files. |
-| [test_demo_generation.py](../client/tests/test_demo_generation.py) | New and existing directories, output collisions, repeated generation, cleanup of failed public-key/share exports, and preservation of directories created by another process. |
+| [test_signature_storage.py](../client/tests/test_signature_storage.py) | Exact DER byte round trips, malformed DER rejection, validation before creation, existing-file and symlink protection, write/close cleanup, and preservation of the original error when cleanup fails. |
+| [test_share_storage.py](../client/tests/test_share_storage.py) | Share round trips, POSIX owner-only permissions, existing-path protection, write/close cleanup, descriptor cleanup, preservation of the original error when cleanup fails, input validation, and bounded reads of oversized files. |
+| [test_demo_generation.py](../client/tests/test_demo_generation.py) | New and existing directories, owner-only parent directories, removal of created parent directories after failure, output collisions, repeated generation, cleanup of failed public-key/share exports, and preservation of directories created by another process. |
 | [test_demo_signing.py](../client/tests/test_demo_signing.py) | Local generate/sign/verify flow, default and explicit signature destinations, invalid shares, modified verification inputs, and CLI exit codes. |
 
 
@@ -280,8 +285,7 @@ python3 -m pytest client/tests -q
   storage remain to be integrated.
 - Documents, signatures, and public-key files are loaded completely into memory
   without size limits. Share-file reads are bounded by the JSON size limit.
-- Signature export does not remove partial files after write failures.
-  Public-key and share exports attempt cleanup after output failures.
+- Signature, public-key and share exports attempt cleanup after output failures.
   Cleanup can fail, and removing a share file does not guarantee that plaintext
   bytes are erased from storage.
 - There is no private-key import or export function. The demo persists the

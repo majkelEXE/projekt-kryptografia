@@ -128,8 +128,6 @@ def split_secret(
         raise ValueError("Threshold must be between 1 and share count.")
     if share_count >= field:
         raise ValueError("Share count must be smaller than field.")
-    if share_count <= 0:
-        raise ValueError("Number of shares must be bigger than 0.")
     if not isinstance(key_id, str):
         raise TypeError("Key ID must be a string.")
     if not key_id:

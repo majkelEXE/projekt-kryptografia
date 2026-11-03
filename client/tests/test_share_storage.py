@@ -78,6 +78,55 @@ def test_export_removes_failed_output(tmp_path, share, monkeypatch, failing_writ
     assert not path.exists()
 
 
+def test_cleanup_failure_preserves_original_export_error(
+    tmp_path, share, monkeypatch, failing_writer
+):
+    path = tmp_path / "share.json"
+    real_fdopen = os.fdopen
+
+    def failing_fdopen(descriptor, mode):
+        return failing_writer(real_fdopen(descriptor, mode), "write")
+
+    def failing_unlink(self, *args, **kwargs):
+        raise PermissionError("Simulated cleanup failure")
+
+    monkeypatch.setattr("client.app.storage.shares.os.fdopen", failing_fdopen)
+    monkeypatch.setattr(Path, "unlink", failing_unlink)
+
+    with pytest.raises(OSError, match="Simulated write failure"):
+        export_share(path, share)
+
+
+def test_failed_fdopen_closes_descriptor_and_removes_file(tmp_path, share, monkeypatch):
+    path = tmp_path / "share.json"
+    real_open = os.open
+    real_close = os.close
+    opened = []
+    closed = []
+
+    def recording_open(*args, **kwargs):
+        descriptor = real_open(*args, **kwargs)
+        opened.append(descriptor)
+        return descriptor
+
+    def recording_close(descriptor):
+        closed.append(descriptor)
+        real_close(descriptor)
+
+    def failing_fdopen(descriptor, mode):
+        raise OSError("Simulated fdopen failure")
+
+    monkeypatch.setattr("client.app.storage.shares.os.open", recording_open)
+    monkeypatch.setattr("client.app.storage.shares.os.close", recording_close)
+    monkeypatch.setattr("client.app.storage.shares.os.fdopen", failing_fdopen)
+
+    with pytest.raises(OSError, match="Simulated fdopen failure"):
+        export_share(path, share)
+
+    assert closed == opened
+    assert not path.exists()
+
+
 def test_read_validates_share_values(tmp_path, share):
     path = tmp_path / "share.json"
     payload = json.loads(serialize_share(share))

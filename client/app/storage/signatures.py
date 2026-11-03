@@ -1,5 +1,6 @@
 """Read and export detached ECDSA signatures as raw DER files."""
 
+from contextlib import suppress
 from os import PathLike
 from pathlib import Path
 
@@ -19,5 +20,13 @@ def export_signature(path: str | PathLike[str], signature: bytes) -> None:
         raise TypeError("Signature must be bytes.")
     # Check the encoding before creating a file; this does not verify the signature.
     decode_dss_signature(signature)
-    with Path(path).open("xb") as output:
-        output.write(signature)
+    destination = Path(path)
+    # Only clean up after exclusive creation has succeeded.
+    output = destination.open("xb")
+    try:
+        with output:
+            output.write(signature)
+    except BaseException:
+        with suppress(OSError):
+            destination.unlink(missing_ok=True)
+        raise

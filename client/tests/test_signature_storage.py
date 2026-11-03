@@ -1,4 +1,6 @@
-"""DER byte preservation, validation before creation, and overwrite protection."""
+"""DER byte preservation, validation before creation, overwrite protection, and failure cleanup."""
+
+from pathlib import Path
 
 import pytest
 
@@ -57,3 +59,29 @@ def test_invalid_signature_is_rejected_before_creating_file(tmp_path, signature,
         export_signature(path, signature)
 
     assert not path.exists()
+
+
+@pytest.mark.parametrize("failure_stage", ["write", "close"])
+def test_export_removes_failed_output(tmp_path, key_pair, fail_exclusive_output, failure_stage):
+    path = tmp_path / "document.sig"
+    fail_exclusive_output(path, failure_stage)
+
+    with pytest.raises(OSError, match=f"Simulated {failure_stage} failure"):
+        export_signature(path, sign(key_pair[0], b"Document"))
+
+    assert not path.exists()
+
+
+def test_cleanup_failure_preserves_original_export_error(
+    tmp_path, monkeypatch, key_pair, fail_exclusive_output
+):
+    path = tmp_path / "document.sig"
+    fail_exclusive_output(path)
+
+    def failing_unlink(self, *args, **kwargs):
+        raise PermissionError("Simulated cleanup failure")
+
+    monkeypatch.setattr(Path, "unlink", failing_unlink)
+
+    with pytest.raises(OSError, match="Simulated write failure"):
+        export_signature(path, sign(key_pair[0], b"Document"))

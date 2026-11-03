@@ -117,3 +117,20 @@ def test_validation_rejects_unrelated_key(key_pair, other_curve):
 
     with pytest.raises(ValueError):
         validate_private_key(private_key, unrelated)
+
+
+@pytest.mark.parametrize("use_public_key", [False, True])
+def test_private_key_to_value_requires_private_key(key_pair, use_public_key):
+    value = key_pair[1] if use_public_key else 67
+
+    with pytest.raises(TypeError):
+        private_key_to_value(value)
+
+
+@pytest.mark.parametrize("swap", ["private", "public"])
+def test_validation_requires_ecdsa_key_types(key_pair, swap):
+    private_key, public_key = key_pair
+    arguments = (public_key, public_key) if swap == "private" else (private_key, private_key)
+
+    with pytest.raises(TypeError):
+        validate_private_key(*arguments)

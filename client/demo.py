@@ -23,19 +23,35 @@ from client.app.storage.shares import export_share, read_share
 from client.app.storage.signatures import export_signature
 
 
+def _create_directories(directory: Path) -> list[Path]:
+    """Create missing directories with owner-only access and return those created here."""
+    missing = [path for path in (directory, *directory.parents) if not path.exists()]
+    created = []
+    try:
+        for path in reversed(missing):
+            try:
+                path.mkdir(mode=0o700)
+            except FileExistsError:
+                # Another process may have created it; it is not ours to remove.
+                pass
+            else:
+                created.append(path)
+        if not directory.is_dir():
+            raise FileExistsError(f"Output path {directory} is not a directory.")
+    except BaseException:
+        for path in reversed(created):
+            with suppress(OSError):
+                path.rmdir()
+        raise
+    return created
+
+
 def _generate_key_file(output_directory: Path, threshold: int, share_count: int) -> None:
     """Generate a key pair and shares, and export the public key and shares to files."""
     if not 1 <= threshold <= share_count:
         raise ValueError("Threshold and share count must satisfy 1 <= threshold <= share_count.")
 
-    try:
-        output_directory.mkdir(mode=0o700, parents=True)
-    except FileExistsError:
-        if not output_directory.is_dir():
-            raise
-        output_dir_created = False
-    else:
-        output_dir_created = True
+    created_directories = _create_directories(output_directory)
 
     public_key_path = output_directory / "public.pem"
     private_key = None
@@ -65,9 +81,9 @@ def _generate_key_file(output_directory: Path, threshold: int, share_count: int)
         for path in exported_paths:
             with suppress(OSError):
                 path.unlink(missing_ok=True)
-        with suppress(OSError):
-            if output_dir_created:
-                output_directory.rmdir()
+        for directory in reversed(created_directories):
+            with suppress(OSError):
+                directory.rmdir()
         raise   # reraise the exception
     finally:
         # Clear protected data
@@ -77,7 +93,7 @@ def _generate_key_file(output_directory: Path, threshold: int, share_count: int)
     print(f"Generated a P-256 key with a threshold of {threshold} and {share_count} shares.")
     print(f"PEM public key: {public_key_path}")
     for path in share_paths:
-        print(f"Shares: {path}")
+        print(f"Share: {path}")
 
 
 def _sign_document(document_path: Path, public_key_path: Path, share_paths: list[Path], output_path: Path) -> None:
@@ -131,7 +147,7 @@ def main(argv: list[str] | None = None) -> int:
 
     # signing parser
     signing = actions.add_parser(name="sign", help="Sign a document using a reconstructed key from shares.")
-    signing.add_argument("document_path", type=Path, help="Path to the document to sing")
+    signing.add_argument("document_path", type=Path, help="Path to the document to sign.")
     signing.add_argument("public_key_path", type=Path, help="Path to the public key file, used to validate the reconstructed key.")
     signing.add_argument("share_paths", type=Path, nargs="+", help="Share paths used for the key reconstruction")
     signing.add_argument(

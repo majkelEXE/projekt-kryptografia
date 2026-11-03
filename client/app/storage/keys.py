@@ -11,7 +11,7 @@ from cryptography.hazmat.primitives.serialization import (
     load_pem_public_key,
 )
 
-from client.app.crypto.keys import _validate_curve
+from client.app.crypto.keys import validate_curve
 
 
 def import_public_key(path: str | PathLike[str]) -> ec.EllipticCurvePublicKey:
@@ -19,7 +19,7 @@ def import_public_key(path: str | PathLike[str]) -> ec.EllipticCurvePublicKey:
     public_key = load_pem_public_key(Path(path).read_bytes())
     if not isinstance(public_key, ec.EllipticCurvePublicKey):
         raise TypeError("Public key must be an ECDSA public key.")
-    _validate_curve(public_key.curve)
+    validate_curve(public_key.curve)
     return public_key
 
 
