@@ -112,14 +112,14 @@ przechowywaniem pełnego klucza** w jednym miejscu.
 
 Nazwy są podobne, ale każdy element ma inne zadanie.
 
-| Element                     | Zastosowanie                                      | Gdzie znajduje się sekret                                                                        |
-| --------------------------- | ------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| **Klucz grupy ECDSA P-256** | Podpisywanie dokumentów                           | W całości tylko chwilowo w pamięci serwera: podczas tworzenia klucza i podczas podpisu            |
-| **Udział SSS**              | Odtworzenie klucza grupy po zebraniu `k` udziałów | Zaszyfrowany u właściciela; odszyfrowany tylko chwilowo w pamięci aplikacji i serwera             |
-| **Hasło udziału**           | Ochrona jednego pliku udziału na dysku            | Tylko w głowie użytkownika; klucz AES wyliczony z hasła nie jest zapisywany                      |
-| **Certyfikat i klucz TLS**  | Szyfrowanie połączenia klient–serwer              | Klucz prywatny w plikach serwera; certyfikat (jawny) w serwerze i w każdym kliencie              |
-| **Sekret JWT**              | Podpisywanie tokenów logowania                    | Tylko w konfiguracji serwera                                                                     |
-| **Hash hasła logowania**    | Sprawdzenie hasła przy logowaniu                  | W bazie serwera; to hash Argon2id, a nie klucz szyfrujący                                        |
+| Element                     | Zastosowanie                                      | Gdzie znajduje się sekret                                                              |
+| --------------------------- | ------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| **Klucz grupy ECDSA P-256** | Podpisywanie dokumentów                           | W całości tylko chwilowo w pamięci serwera: podczas tworzenia klucza i podczas podpisu |
+| **Udział SSS**              | Odtworzenie klucza grupy po zebraniu `k` udziałów | Zaszyfrowany u właściciela; odszyfrowany tylko chwilowo w pamięci aplikacji i serwera  |
+| **Hasło udziału**           | Ochrona jednego pliku udziału na dysku            | Tylko w głowie użytkownika; klucz AES wyliczony z hasła nie jest zapisywany            |
+| **Certyfikat i klucz TLS**  | Szyfrowanie połączenia klient–serwer              | Klucz prywatny w plikach serwera; certyfikat (jawny) w serwerze i w każdym kliencie    |
+| **Sekret JWT**              | Podpisywanie tokenów logowania                    | Tylko w konfiguracji serwera                                                           |
+| **Hash hasła logowania**    | Sprawdzenie hasła przy logowaniu                  | W bazie serwera; to hash Argon2id, a nie klucz szyfrujący                              |
 
 ### 3.1. Klucz grupy
 
@@ -284,17 +284,29 @@ pełny klucz prywatny grupy, tylko na czas generowania albo podpisu
 
 ### 5.2. Wysłanie udziału przez sieć
 
-Udział jest przesyłany między członkiem a serwerem w treści zwykłego żądania REST, wewnątrz
-połączenia TLS:
+**Każde żądanie REST rozpoczyna aplikacja użytkownika.** Serwer nie łączy się bezpośrednio
+z komputerem członka, nie wysyła żądań na jego adres IP i nie czeka na połączenie zwrotne.
 
--   przy tworzeniu klucza grupy: serwer → członek (`GET /groups/{id}/my-share`);
--   przy podpisie: członek → serwer (`POST /sign-requests`, `POST /sign-requests/{id}/approve`).
+Przy tworzeniu klucza grupy:
 
-Przed wysłaniem aplikacja odszyfrowuje udział lokalnie za pomocą jego hasła. Hasło nigdy
-nie opuszcza komputera użytkownika. Odszyfrowany udział trafia do żądania REST, a TLS
-szyfruje całe połączenie na czas przesyłania. Po odebraniu serwer widzi udział w swojej
-pamięci, ponieważ musi go użyć do odtworzenia klucza. Nie zapisuje go jednak w bazie ani
-w pliku.
+1. Aplikacja użytkownika wcześniej otworzyła połączenie WebSocket z serwerem.
+2. Serwer wysyła przez to istniejące połączenie krótkie powiadomienie `share_ready`.
+3. Aplikacja użytkownika wykonuje `GET /groups/{id}/my-share`.
+4. Serwer zwraca udział w odpowiedzi na to żądanie.
+
+Przy podpisywaniu aplikacja użytkownika sama wysyła udział przez `POST /sign-requests`
+albo `POST /sign-requests/{id}/approve`.
+
+W obu przypadkach udział jest przesyłany przez połączenie TLS rozpoczęte przez klienta.
+Serwer rozpoznaje użytkownika na podstawie JWT, a nie adresu IP.
+
+-   Przy tworzeniu klucza serwer wysyła nowy udział ze swojej pamięci. Po odebraniu użytkownik
+    ustawia hasło, a aplikacja szyfruje udział przed zapisaniem go na dysku.
+-   Przy podpisywaniu aplikacja odszyfrowuje zapisany udział jego hasłem i wysyła go do serwera.
+    Hasło pozostaje na komputerze użytkownika.
+
+TLS szyfruje całe połączenie na czas przesyłania. Serwer widzi odszyfrowany udział w pamięci,
+ponieważ musi użyć go do odtworzenia klucza, ale nie zapisuje go w bazie ani w pliku.
 
 ## 6. Zasady komunikacji
 
@@ -662,21 +674,21 @@ Serwer przyjmuje decyzje tylko dla `pending`. Status końcowy jest nieodwracalny
 
 ## 12. Ustalone technologie
 
-| Obszar                     | Wybór                                                  |
-| -------------------------- | ------------------------------------------------------ |
-| Język                      | Python 3.12+                                           |
-| GUI                        | PySide6 / Qt 6                                         |
-| Serwer                     | FastAPI + Uvicorn                                      |
-| Baza                       | SQLite + SQLAlchemy                                    |
-| Komunikacja                | REST + WebSocket                                       |
-| Ochrona transmisji         | TLS (HTTPS/WSS), certyfikat self-signed przypięty w kliencie |
-| Sesja                      | JWT HS256                                              |
-| Hasła logowania            | Argon2id                                               |
-| Szyfrowanie plików udziałów | Argon2id albo scrypt + AES-256-GCM, osobne hasło na udział |
-| Biblioteka kryptograficzna | `cryptography`                                         |
-| Podpis                     | ECDSA P-256 + SHA-256, format DER                      |
-| Podział klucza             | Shamir Secret Sharing                                  |
-| Testy                      | pytest                                                 |
+| Obszar                      | Wybór                                                        |
+| --------------------------- | ------------------------------------------------------------ |
+| Język                       | Python 3.12+                                                 |
+| GUI                         | PySide6 / Qt 6                                               |
+| Serwer                      | FastAPI + Uvicorn                                            |
+| Baza                        | SQLite + SQLAlchemy                                          |
+| Komunikacja                 | REST + WebSocket                                             |
+| Ochrona transmisji          | TLS (HTTPS/WSS), certyfikat self-signed przypięty w kliencie |
+| Sesja                       | JWT HS256                                                    |
+| Hasła logowania             | Argon2id                                                     |
+| Szyfrowanie plików udziałów | Argon2id albo scrypt + AES-256-GCM, osobne hasło na udział   |
+| Biblioteka kryptograficzna  | `cryptography`                                               |
+| Podpis                      | ECDSA P-256 + SHA-256, format DER                            |
+| Podział klucza              | Shamir Secret Sharing                                        |
+| Testy                       | pytest                                                       |
 
 Własnego ECDH nie implementujemy. Uzgodnienie klucza sesyjnego wykonuje TLS.
 
