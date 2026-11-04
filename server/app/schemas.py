@@ -4,11 +4,12 @@ Binary values (documents, signatures) travel as base64 strings.
 Shares use the JSON format of client.app.crypto.serialization.serialize_share.
 """
 
+from base64 import b64encode
 from datetime import datetime
 from enum import StrEnum
 from typing import Annotated, Literal
 
-from pydantic import Base64Bytes, BaseModel, Field
+from pydantic import Base64Bytes, BaseModel, Field, PlainSerializer
 
 from server.app.models import (
     Decision,
@@ -20,6 +21,11 @@ from server.app.models import (
 
 Sha256Hex = Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
 HexInt = Annotated[str, Field(pattern=r"^[0-9a-f]{1,132}$")]
+# Responses are built from raw database bytes, which Base64Bytes would try to decode.
+Base64Out = Annotated[
+    bytes,
+    PlainSerializer(lambda value: b64encode(value).decode(), return_type=str, when_used="json"),
+]
 
 
 class SharePayload(BaseModel):
@@ -109,11 +115,12 @@ class SignRequestSummary(BaseModel):
     threshold: int
     approvals: int
     rejections: int
+    my_decision: Decision | None
     created_at: datetime
 
 
 class SignRequestDetail(SignRequestSummary):
-    doc_content: Base64Bytes
+    doc_content: Base64Out
     responses: list[SignResponseOut]
 
 
@@ -132,7 +139,7 @@ class RejectIn(BaseModel):
 
 class SignatureOut(BaseModel):
     request_id: int
-    signature: Base64Bytes
+    signature: Base64Out
 
 
 class WsEventType(StrEnum):

@@ -36,6 +36,11 @@ IMPLEMENTED_ENDPOINTS = {
     ("GET", "/groups/1"),
     ("POST", "/groups/1/accept"),
     ("POST", "/groups/1/decline"),
+    ("GET", "/sign-requests?role=incoming"),
+    ("GET", "/sign-requests/1"),
+    ("POST", "/sign-requests/1/reject"),
+    ("POST", "/sign-requests/1/cancel"),
+    ("GET", "/sign-requests/1/signature"),
 }
 
 PLACEHOLDER_ENDPOINTS = [
@@ -62,7 +67,6 @@ REQUEST_BODIES = {
         "share": SHARE,
     },
     ("POST", "/sign-requests/1/approve"): {"share": SHARE},
-    ("POST", "/sign-requests/1/reject"): {},
 }
 
 
