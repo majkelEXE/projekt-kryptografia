@@ -8,11 +8,13 @@ from datetime import UTC, datetime
 from enum import StrEnum
 
 from sqlalchemy import (
+    DateTime,
     Enum,
     ForeignKey,
     LargeBinary,
     String,
     Text,
+    TypeDecorator,
     UniqueConstraint,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -22,6 +24,19 @@ from server.app.database import Base
 
 def _utc_now() -> datetime:
     return datetime.now(UTC)
+
+
+class _UtcDateTime(TypeDecorator[datetime]):
+    """SQLite drops the time zone, so store UTC and mark loaded values as UTC."""
+
+    impl = DateTime
+    cache_ok = True
+
+    def process_bind_param(self, value: datetime | None, dialect) -> datetime | None:
+        return value.astimezone(UTC).replace(tzinfo=None) if value is not None else None
+
+    def process_result_value(self, value: datetime | None, dialect) -> datetime | None:
+        return value.replace(tzinfo=UTC) if value is not None else None
 
 
 def _str_enum(enum_class: type[StrEnum]) -> Enum:
@@ -85,8 +100,9 @@ class Group(Base):
         _str_enum(GroupStatus), default=GroupStatus.PROPOSED
     )
     created_by: Mapped[int] = mapped_column(ForeignKey("users.id"))
-    created_at: Mapped[datetime] = mapped_column(default=_utc_now)
+    created_at: Mapped[datetime] = mapped_column(_UtcDateTime, default=_utc_now)
 
+    creator: Mapped[User] = relationship()
     members: Mapped[list["GroupMember"]] = relationship(back_populates="group")
 
 
@@ -105,6 +121,7 @@ class GroupMember(Base):
     )
 
     group: Mapped[Group] = relationship(back_populates="members")
+    user: Mapped[User] = relationship()
 
 
 class SignRequest(Base):
@@ -120,7 +137,7 @@ class SignRequest(Base):
         _str_enum(SignRequestStatus), default=SignRequestStatus.PENDING
     )
     signature: Mapped[bytes | None] = mapped_column(LargeBinary)
-    created_at: Mapped[datetime] = mapped_column(default=_utc_now)
+    created_at: Mapped[datetime] = mapped_column(_UtcDateTime, default=_utc_now)
 
     responses: Mapped[list["SignResponse"]] = relationship(back_populates="request")
 
@@ -134,6 +151,6 @@ class SignResponse(Base):
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), primary_key=True)
     decision: Mapped[Decision] = mapped_column(_str_enum(Decision))
     reason: Mapped[str | None] = mapped_column(String(500))
-    created_at: Mapped[datetime] = mapped_column(default=_utc_now)
+    created_at: Mapped[datetime] = mapped_column(_UtcDateTime, default=_utc_now)
 
     request: Mapped[SignRequest] = relationship(back_populates="responses")

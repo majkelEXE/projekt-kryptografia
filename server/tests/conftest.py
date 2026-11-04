@@ -27,10 +27,23 @@ def client():
 
 
 @pytest.fixture(scope="session")
-def auth_header(client):
-    credentials = {"username": "piotr", "password": settings.seed_password}
-    response = client.post("/auth/login", json=credentials)
-    return {"Authorization": f"Bearer {response.json()['access_token']}"}
+def headers_for(client):
+    """Return the Authorization header of a seeded account, logging in once per user."""
+    cache = {}
+
+    def login(username):
+        if username not in cache:
+            credentials = {"username": username, "password": settings.seed_password}
+            token = client.post("/auth/login", json=credentials).json()["access_token"]
+            cache[username] = {"Authorization": f"Bearer {token}"}
+        return cache[username]
+
+    return login
+
+
+@pytest.fixture(scope="session")
+def auth_header(headers_for):
+    return headers_for("piotr")
 
 
 def pytest_sessionfinish(session, exitstatus):
