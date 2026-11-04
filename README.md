@@ -65,3 +65,39 @@ require shares or a private key and writes no files.
 ```sh
 python3 -m pytest client/tests -q
 ```
+
+## Server
+
+Run from the repository root using the virtual environment:
+
+```sh
+pip install -r server/requirements.txt
+cp server/.env.example server/.env
+```
+
+Set `SSS_JWT_SECRET` and `SSS_SEED_PASSWORD` in `server/.env`. The server does
+not start without them.
+
+```sh
+uvicorn server.app.main:app --reload
+```
+
+The API documentation is available at `http://127.0.0.1:8000/docs`. Add
+`--host 0.0.0.0` to accept connections from other computers in the local
+network.
+
+On the first start the server creates `server/server.db` and the accounts
+`maciej`, `piotr`, `mateusz` and `michal`, all with the password from
+`SSS_SEED_PASSWORD`. The endpoints are placeholders that return
+`501 Not Implemented`.
+
+Tables are created without migrations. After changing `server/app/models.py`,
+delete `server/server.db` before starting the server.
+
+### Server tests
+
+```sh
+python3 -m pytest server/tests -q
+```
+
+The tests use a temporary database and do not need `server/.env`.
