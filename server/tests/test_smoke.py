@@ -1,4 +1,4 @@
-"""Startup, seed data and placeholder responses of every planned endpoint."""
+"""Startup, seed data and responses of every planned endpoint."""
 
 import pytest
 from sqlalchemy import inspect, select
@@ -28,7 +28,31 @@ PROTECTED_ENDPOINTS = [
     ("GET", "/sign-requests/1/signature"),
 ]
 
-AUTH_HEADER = {"Authorization": "Bearer placeholder-token"}
+PLACEHOLDER_ENDPOINTS = [endpoint for endpoint in PROTECTED_ENDPOINTS if endpoint != ("GET", "/me")]
+
+SHARE = {
+    "format": "sss-share",
+    "version": 1,
+    "curve": "secp256r1",
+    "x": "1",
+    "y": "8",
+    "threshold": 2,
+    "field": "ffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551",
+    "key_id": "0" * 64,
+}
+
+REQUEST_BODIES = {
+    ("POST", "/groups"): {"name": "Zarząd", "threshold": 2, "invitee_ids": [1]},
+    ("POST", "/sign-requests"): {
+        "group_id": 1,
+        "doc_name": "umowa.txt",
+        "doc_sha256": "0" * 64,
+        "doc_content": "dW1vd2E=",
+        "share": SHARE,
+    },
+    ("POST", "/sign-requests/1/approve"): {"share": SHARE},
+    ("POST", "/sign-requests/1/reject"): {},
+}
 
 
 def _template(path: str) -> str:
@@ -81,20 +105,17 @@ def test_protected_endpoint_requires_token(client, method, path):
     assert client.request(method, path).status_code == 401
 
 
-@pytest.mark.parametrize(("method", "path"), PROTECTED_ENDPOINTS)
-def test_protected_endpoint_is_a_placeholder(client, method, path):
-    assert client.request(method, path, headers=AUTH_HEADER).status_code == 501
-
-
-def test_login_is_a_placeholder(client):
-    response = client.post("/auth/login", json={"username": "piotr", "password": "x"})
+@pytest.mark.parametrize(("method", "path"), PLACEHOLDER_ENDPOINTS)
+def test_endpoint_is_a_placeholder(client, auth_header, method, path):
+    body = REQUEST_BODIES.get((method, path))
+    response = client.request(method, path, headers=auth_header, json=body)
 
     assert response.status_code == 501
 
 
-def test_websocket_is_a_placeholder(client):
+def test_websocket_is_a_placeholder(client, auth_header):
     with pytest.raises(WebSocketDisconnect) as closed:
-        with client.websocket_connect("/ws", headers=AUTH_HEADER) as websocket:
+        with client.websocket_connect("/ws", headers=auth_header) as websocket:
             websocket.receive_text()
 
     assert closed.value.code == 1011

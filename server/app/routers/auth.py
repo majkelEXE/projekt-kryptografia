@@ -1,11 +1,10 @@
 """Login and the current user's account."""
 
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException, status
 
 from server.app.database import DbSession
-from server.app.placeholders import not_implemented
 from server.app.schemas import LoginRequest, TokenResponse, UserOut
-from server.app.security import CurrentUser
+from server.app.security import CurrentUser, authenticate, create_access_token
 
 router = APIRouter(tags=["auth"])
 
@@ -13,10 +12,13 @@ router = APIRouter(tags=["auth"])
 @router.post("/auth/login", response_model=TokenResponse)
 def login(body: LoginRequest, db: DbSession) -> TokenResponse:
     """Verify the password and issue a JWT."""
-    not_implemented()
+    user = authenticate(db, body.username, body.password)
+    if user is None:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid username or password")
+    return TokenResponse(access_token=create_access_token(user.id))
 
 
 @router.get("/me", response_model=UserOut)
 def me(user: CurrentUser) -> UserOut:
     """Return the logged-in user's account."""
-    not_implemented()
+    return UserOut(id=user.id, username=user.username)

@@ -75,8 +75,8 @@ pip install -r server/requirements.txt
 cp server/.env.example server/.env
 ```
 
-Set `SSS_JWT_SECRET` and `SSS_SEED_PASSWORD` in `server/.env`. The server does
-not start without them.
+Set `SSS_JWT_SECRET` (at least 32 characters) and `SSS_SEED_PASSWORD` in
+`server/.env`. The server does not start without them.
 
 ```sh
 uvicorn server.app.main:app --reload
@@ -88,8 +88,14 @@ network.
 
 On the first start the server creates `server/server.db` and the accounts
 `maciej`, `piotr`, `mateusz` and `michal`, all with the password from
-`SSS_SEED_PASSWORD`. The endpoints are placeholders that return
-`501 Not Implemented`.
+`SSS_SEED_PASSWORD`.
+
+`POST /auth/login` returns a JWT valid for `SSS_JWT_EXPIRE_MINUTES` (60 by
+default). Every other endpoint requires it in the `Authorization: Bearer`
+header and responds with `401` when it is missing, invalid or expired. In
+`/docs`, log in, copy `access_token` and paste it under "Authorize".
+Apart from login and `GET /me`, the endpoints are still placeholders that
+return `501 Not Implemented`.
 
 Tables are created without migrations. After changing `server/app/models.py`,
 delete `server/server.db` before starting the server.
