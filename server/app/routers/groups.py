@@ -12,7 +12,7 @@ router = APIRouter(prefix="/groups", tags=["groups"])
 
 @router.post("", response_model=GroupDetail, status_code=status.HTTP_201_CREATED)
 def create_group(body: GroupCreate, user: CurrentUser, db: DbSession) -> GroupDetail:
-    """Create a group awaiting its key."""
+    """Propose a group, add the proposer as an accepted member and invite the others."""
     not_implemented()
 
 
@@ -25,6 +25,24 @@ def list_groups(user: CurrentUser, db: DbSession) -> list[GroupSummary]:
 @router.get("/{group_id}", response_model=GroupDetail)
 def get_group(group_id: int, user: CurrentUser, db: DbSession) -> GroupDetail:
     """Return members, threshold, public key and distribution status."""
+    not_implemented()
+
+
+@router.post("/{group_id}/accept", status_code=status.HTTP_204_NO_CONTENT)
+def accept_invitation(group_id: int, user: CurrentUser, db: DbSession) -> None:
+    """Accept the invitation; the group becomes ready once everyone has accepted."""
+    not_implemented()
+
+
+@router.post("/{group_id}/decline", status_code=status.HTTP_204_NO_CONTENT)
+def decline_invitation(group_id: int, user: CurrentUser, db: DbSession) -> None:
+    """Decline the invitation, which ends the proposal for the whole group."""
+    not_implemented()
+
+
+@router.post("/{group_id}/generate", status_code=status.HTTP_202_ACCEPTED)
+def generate_key(group_id: int, user: CurrentUser, db: DbSession) -> None:
+    """Start creating the group key; proposer only, every member must be online."""
     not_implemented()
 
 

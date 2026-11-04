@@ -13,6 +13,7 @@ from pydantic import Base64Bytes, BaseModel, Field
 from server.app.models import (
     Decision,
     GroupStatus,
+    InvitationStatus,
     ShareStatus,
     SignRequestStatus,
 )
@@ -51,13 +52,13 @@ class UserOut(BaseModel):
 class GroupCreate(BaseModel):
     name: str = Field(min_length=1, max_length=128)
     threshold: int = Field(ge=2)
-    member_ids: list[int] = Field(min_length=2)
+    invitee_ids: list[int] = Field(min_length=1)
 
 
 class GroupMemberOut(BaseModel):
     user_id: int
     username: str
-    share_index: int
+    invitation_status: InvitationStatus
     share_status: ShareStatus
 
 
@@ -67,7 +68,10 @@ class GroupSummary(BaseModel):
     threshold: int
     member_count: int
     status: GroupStatus
-    my_share_status: ShareStatus | None = None
+    created_by: int
+    created_by_username: str
+    my_invitation_status: InvitationStatus
+    my_share_status: ShareStatus
     created_at: datetime
 
 
@@ -89,6 +93,7 @@ class SignResponseOut(BaseModel):
     user_id: int
     username: str
     decision: Decision
+    reason: str | None
     created_at: datetime
 
 
@@ -121,17 +126,27 @@ class ApproveIn(BaseModel):
     share: SharePayload
 
 
+class RejectIn(BaseModel):
+    reason: str | None = Field(default=None, max_length=500)
+
+
 class SignatureOut(BaseModel):
     request_id: int
     signature: Base64Bytes
 
 
 class WsEventType(StrEnum):
-    SHARE_AVAILABLE = "share_available"
+    GROUP_INVITATION = "group_invitation"
+    GROUP_DECLINED = "group_declined"
+    GROUP_READY = "group_ready"
+    SHARE_READY = "share_ready"
+    GROUP_ACTIVE = "group_active"
+    GROUP_FAILED = "group_failed"
     SIGN_REQUEST_NEW = "sign_request_new"
     SIGN_REQUEST_APPROVAL = "sign_request_approval"
     SIGN_REQUEST_REJECTED = "sign_request_rejected"
     SIGN_REQUEST_COMPLETED = "sign_request_completed"
+    SIGN_REQUEST_CANCELLED = "sign_request_cancelled"
     USER_ONLINE = "user_online"
     USER_OFFLINE = "user_offline"
 

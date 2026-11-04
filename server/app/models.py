@@ -33,22 +33,31 @@ def _str_enum(enum_class: type[StrEnum]) -> Enum:
 
 
 class GroupStatus(StrEnum):
-    AWAITING_KEY = "awaiting_key"
-    DISTRIBUTING = "distributing"
+    PROPOSED = "proposed"
+    DECLINED = "declined"
+    READY = "ready"
+    GENERATING = "generating"
     ACTIVE = "active"
+    FAILED = "failed"
+
+
+class InvitationStatus(StrEnum):
+    PENDING = "pending"
+    ACCEPTED = "accepted"
+    DECLINED = "declined"
 
 
 class ShareStatus(StrEnum):
     AWAITING = "awaiting"
-    SENT = "sent"
     SAVED = "saved"
 
 
 class SignRequestStatus(StrEnum):
     PENDING = "pending"
-    SIGNED = "signed"
-    CANCELLED = "cancelled"
+    COMPLETED = "completed"
     FAILED = "failed"
+    CANCELLED = "cancelled"
+    EXPIRED = "expired"
 
 
 class Decision(StrEnum):
@@ -73,7 +82,7 @@ class Group(Base):
     public_key_pem: Mapped[str | None] = mapped_column(Text)
     key_id: Mapped[str | None] = mapped_column(String(64))
     status: Mapped[GroupStatus] = mapped_column(
-        _str_enum(GroupStatus), default=GroupStatus.AWAITING_KEY
+        _str_enum(GroupStatus), default=GroupStatus.PROPOSED
     )
     created_by: Mapped[int] = mapped_column(ForeignKey("users.id"))
     created_at: Mapped[datetime] = mapped_column(default=_utc_now)
@@ -83,11 +92,14 @@ class Group(Base):
 
 class GroupMember(Base):
     __tablename__ = "group_members"
-    __table_args__ = (UniqueConstraint("group_id", "share_index"),)
+    __table_args__ = (UniqueConstraint("group_id", "share_x"),)
 
     group_id: Mapped[int] = mapped_column(ForeignKey("groups.id"), primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), primary_key=True)
-    share_index: Mapped[int]
+    invitation_status: Mapped[InvitationStatus] = mapped_column(
+        _str_enum(InvitationStatus), default=InvitationStatus.PENDING
+    )
+    share_x: Mapped[str | None] = mapped_column(String(132))
     share_status: Mapped[ShareStatus] = mapped_column(
         _str_enum(ShareStatus), default=ShareStatus.AWAITING
     )
@@ -121,6 +133,7 @@ class SignResponse(Base):
     )
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), primary_key=True)
     decision: Mapped[Decision] = mapped_column(_str_enum(Decision))
+    reason: Mapped[str | None] = mapped_column(String(500))
     created_at: Mapped[datetime] = mapped_column(default=_utc_now)
 
     request: Mapped[SignRequest] = relationship(back_populates="responses")

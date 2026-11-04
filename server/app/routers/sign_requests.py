@@ -6,6 +6,7 @@ from server.app.database import DbSession
 from server.app.placeholders import not_implemented
 from server.app.schemas import (
     ApproveIn,
+    RejectIn,
     SignatureOut,
     SignRequestCreate,
     SignRequestDetail,
@@ -48,8 +49,8 @@ def approve(request_id: int, body: ApproveIn, user: CurrentUser, db: DbSession) 
 
 
 @router.post("/{request_id}/reject", status_code=status.HTTP_204_NO_CONTENT)
-def reject(request_id: int, user: CurrentUser, db: DbSession) -> None:
-    """Reject the request."""
+def reject(request_id: int, body: RejectIn, user: CurrentUser, db: DbSession) -> None:
+    """Reject the request with an optional reason."""
     not_implemented()
 
 
