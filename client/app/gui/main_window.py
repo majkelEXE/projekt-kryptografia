@@ -2,7 +2,7 @@
 
 from html import escape
 
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import Signal
 from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
@@ -14,23 +14,16 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from client.app.gui.demo_data import DemoData
+from client.app.gui.tabs.history import HistoryTab
+from client.app.gui.tabs.incoming_requests import IncomingRequestsTab
+from client.app.gui.tabs.my_groups import MyGroupsTab
+from client.app.gui.tabs.my_shares import MySharesTab
+from client.app.gui.tabs.new_group import NewGroupTab
+from client.app.gui.tabs.new_signature import NewSignatureTab
+from client.app.gui.tabs.verify import VerifyTab
+from client.app.models import SignRequestStatus
 from client.app.session import Session
-
-TAB_TITLES = (
-    "Moje grupy",
-    "Nowa grupa",
-    "Moje udziały",
-    "Nowy podpis",
-    "Prośby do mnie",
-    "Historia",
-    "Weryfikacja",
-)
-
-
-def _placeholder_page(title: str) -> QWidget:
-    label = QLabel(f"{title}\n\nWidok w przygotowaniu")
-    label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-    return label
 
 
 class MainWindow(QMainWindow):
@@ -43,12 +36,28 @@ class MainWindow(QMainWindow):
         self.setWindowTitle("Grupowe podpisywanie dokumentów")
         self.resize(960, 640)
 
+        self._my_groups = MyGroupsTab(session)
+        self._new_group = NewGroupTab(session)
+        self._my_shares = MySharesTab()
+        self._new_signature = NewSignatureTab()
+        self._incoming_requests = IncomingRequestsTab()
+        self._history = HistoryTab()
+        tabs = (
+            ("Moje grupy", self._my_groups),
+            ("Nowa grupa", self._new_group),
+            ("Moje udziały", self._my_shares),
+            ("Nowy podpis", self._new_signature),
+            ("Prośby do mnie", self._incoming_requests),
+            ("Historia", self._history),
+            ("Weryfikacja", VerifyTab()),
+        )
+
         self._navigation = QListWidget()
         self._navigation.setFixedWidth(200)
         self._pages = QStackedWidget()
-        for title in TAB_TITLES:
+        for title, tab in tabs:
             self._navigation.addItem(title)
-            self._pages.addWidget(_placeholder_page(title))
+            self._pages.addWidget(tab)
         self._navigation.currentRowChanged.connect(self._pages.setCurrentIndex)
         self._navigation.setCurrentRow(0)
 
@@ -70,6 +79,19 @@ class MainWindow(QMainWindow):
         layout.addLayout(header)
         layout.addLayout(body, stretch=1)
         self.setCentralWidget(central)
+
+    def load_data(self, data: DemoData) -> None:
+        """Fill every tab with groups, shares and signing requests."""
+        self._my_groups.set_groups(data.groups)
+        self._new_group.set_users(data.users)
+        self._my_shares.set_shares(data.shares, data.groups)
+        self._new_signature.set_data(data.shares, data.groups, data.my_requests)
+        self._incoming_requests.set_requests([
+            request
+            for request in data.incoming_requests
+            if request.status is SignRequestStatus.PENDING
+        ])
+        self._history.set_requests([*data.my_requests, *data.incoming_requests])
 
     def show_status(self, message: str) -> None:
         """Show a persistent message in the status bar."""

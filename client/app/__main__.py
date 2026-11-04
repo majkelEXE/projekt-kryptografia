@@ -4,6 +4,7 @@ import sys
 
 from PySide6.QtWidgets import QApplication
 
+from client.app.gui.demo_data import build_demo_data
 from client.app.gui.login_window import LoginWindow
 from client.app.gui.main_window import MainWindow
 from client.app.session import Session
@@ -28,7 +29,9 @@ def main() -> int:
     def handle_login(address: str, username: str, password: str) -> None:
         nonlocal main_window
         settings.server_address = address
-        main_window = MainWindow(_demo_session(username))
+        session = _demo_session(username)
+        main_window = MainWindow(session)
+        main_window.load_data(build_demo_data(session))
         main_window.logout_requested.connect(handle_logout)
         main_window.show_status("Tryb demonstracyjny: logowanie i dane nie pochodzą jeszcze z serwera.")
         main_window.show()
