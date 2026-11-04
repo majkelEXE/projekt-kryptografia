@@ -28,7 +28,19 @@ PROTECTED_ENDPOINTS = [
     ("GET", "/sign-requests/1/signature"),
 ]
 
-PLACEHOLDER_ENDPOINTS = [endpoint for endpoint in PROTECTED_ENDPOINTS if endpoint != ("GET", "/me")]
+IMPLEMENTED_ENDPOINTS = {
+    ("GET", "/me"),
+    ("GET", "/users"),
+    ("POST", "/groups"),
+    ("GET", "/groups"),
+    ("GET", "/groups/1"),
+    ("POST", "/groups/1/accept"),
+    ("POST", "/groups/1/decline"),
+}
+
+PLACEHOLDER_ENDPOINTS = [
+    endpoint for endpoint in PROTECTED_ENDPOINTS if endpoint not in IMPLEMENTED_ENDPOINTS
+]
 
 SHARE = {
     "format": "sss-share",
@@ -42,7 +54,6 @@ SHARE = {
 }
 
 REQUEST_BODIES = {
-    ("POST", "/groups"): {"name": "Zarząd", "threshold": 2, "invitee_ids": [1]},
     ("POST", "/sign-requests"): {
         "group_id": 1,
         "doc_name": "umowa.txt",
