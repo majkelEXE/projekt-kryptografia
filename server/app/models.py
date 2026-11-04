@@ -139,6 +139,8 @@ class SignRequest(Base):
     signature: Mapped[bytes | None] = mapped_column(LargeBinary)
     created_at: Mapped[datetime] = mapped_column(_UtcDateTime, default=_utc_now)
 
+    group: Mapped[Group] = relationship()
+    initiator: Mapped[User] = relationship()
     responses: Mapped[list["SignResponse"]] = relationship(back_populates="request")
 
 
@@ -154,3 +156,4 @@ class SignResponse(Base):
     created_at: Mapped[datetime] = mapped_column(_UtcDateTime, default=_utc_now)
 
     request: Mapped[SignRequest] = relationship(back_populates="responses")
+    user: Mapped[User] = relationship()

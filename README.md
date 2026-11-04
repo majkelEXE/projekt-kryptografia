@@ -94,9 +94,11 @@ On the first start the server creates `server/server.db` and the accounts
 default). Every other endpoint requires it in the `Authorization: Bearer`
 header and responds with `401` when it is missing, invalid or expired. In
 `/docs`, log in, copy `access_token` and paste it under "Authorize".
-Implemented so far: login, `GET /me`, `GET /users`, and proposing groups
-with invitations (`POST /groups`, `GET /groups`, `GET /groups/{id}`,
-`accept`, `decline`). The remaining endpoints are placeholders that return
+Implemented so far: login, `GET /me`, `GET /users`, proposing groups with
+invitations (`POST /groups`, `GET /groups`, `GET /groups/{id}`, `accept`,
+`decline`), and reading signing requests (`GET /sign-requests`,
+`GET /sign-requests/{id}`, `reject`, `cancel`, `signature`). Creating the
+group key and anything that sends a share are placeholders that return
 `501 Not Implemented`.
 
 Tables are created without migrations. After changing `server/app/models.py`,
