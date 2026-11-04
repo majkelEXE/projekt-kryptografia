@@ -3,7 +3,7 @@
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
 from client.app.gui.widgets import Table, short_hex, show_not_implemented
-from client.app.models import Group, LocalShare
+from client.app.models import GroupDetail, LocalShare
 
 
 class MySharesTab(QWidget):
@@ -33,7 +33,7 @@ class MySharesTab(QWidget):
         layout.addLayout(buttons)
         self._update_buttons()
 
-    def set_shares(self, shares: list[LocalShare], groups: list[Group]) -> None:
+    def set_shares(self, shares: list[LocalShare], groups: list[GroupDetail]) -> None:
         group_names = {group.key_id: group.name for group in groups if group.key_id}
         self._table.set_rows([
             [

@@ -101,3 +101,26 @@ python3 -m pytest server/tests -q
 ```
 
 The tests use a temporary database and do not need `server/.env`.
+
+## Desktop application
+
+Run from the repository root using the virtual environment:
+
+```sh
+pip install -r client/requirements.txt
+python3 -m client.app
+```
+
+The login window asks for the server address (`host:port`, remembered between
+runs), username and password. Logging in through the server is not
+implemented yet: any credentials open the main window in demo mode with
+sample groups, shares and signing requests. Buttons that need the server or
+share files show "Jeszcze niezaimplementowane".
+
+Layout of `client/app`:
+
+- `gui/`: login window, main window and its tabs in `gui/tabs/`
+- `api/rest.py`: one method per REST endpoint (placeholders)
+- `api/ws.py`: WebSocket notifications as Qt signals (placeholder)
+- `models.py`: groups, signing requests and statuses mirroring the server schemas
+- `crypto/` and `storage/`: SSS, ECDSA and file formats, also used by the CLI demo

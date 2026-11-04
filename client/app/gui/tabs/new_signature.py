@@ -16,14 +16,14 @@ from PySide6.QtWidgets import (
 )
 
 from client.app.gui.widgets import FileField, Table, format_datetime, show_not_implemented
-from client.app.models import Group, LocalShare, SignRequest, SignRequestStatus
+from client.app.models import GroupDetail, LocalShare, SignRequestStatus, SignRequestSummary
 from client.app.storage.documents import read_document
 
 
 class NewSignatureTab(QWidget):
     def __init__(self) -> None:
         super().__init__()
-        self._pending: list[SignRequest] = []
+        self._pending: list[SignRequestSummary] = []
 
         self._share = QComboBox()
         self._share.currentIndexChanged.connect(self._update_form)
@@ -65,7 +65,10 @@ class NewSignatureTab(QWidget):
         self._update_form()
 
     def set_data(
-        self, shares: list[LocalShare], groups: list[Group], my_requests: list[SignRequest]
+        self,
+        shares: list[LocalShare],
+        groups: list[GroupDetail],
+        my_requests: list[SignRequestSummary],
     ) -> None:
         group_names = {group.key_id: group.name for group in groups if group.key_id}
         self._share.clear()

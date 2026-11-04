@@ -6,13 +6,13 @@ from hashlib import sha256
 from pathlib import Path
 
 from client.app.models import (
-    Group,
+    GroupDetail,
     GroupMember,
     GroupStatus,
     InvitationStatus,
     LocalShare,
     ShareStatus,
-    SignRequest,
+    SignRequestDetail,
     SignRequestStatus,
     User,
 )
@@ -24,10 +24,10 @@ _OTHER_USERNAMES = ("maciej", "piotr", "mateusz", "michal")
 @dataclass(frozen=True)
 class DemoData:
     users: tuple[User, ...]
-    groups: tuple[Group, ...]
+    groups: tuple[GroupDetail, ...]
     shares: tuple[LocalShare, ...]
-    incoming_requests: tuple[SignRequest, ...]
-    my_requests: tuple[SignRequest, ...]
+    incoming_requests: tuple[SignRequestDetail, ...]
+    my_requests: tuple[SignRequestDetail, ...]
 
 
 def _key_id(group_name: str) -> str:
@@ -55,19 +55,21 @@ def build_demo_data(session: Session) -> DemoData:
         founder: User,
         members: tuple[GroupMember, ...],
         day: int,
-    ) -> Group:
+    ) -> GroupDetail:
         mine = next(m for m in members if m.user_id == me.id)
         has_key = status in (GroupStatus.GENERATING, GroupStatus.ACTIVE)
-        return Group(
+        return GroupDetail(
             id=group_id,
             name=name,
             threshold=threshold,
+            member_count=len(members),
             status=status,
             created_by=founder.id,
             created_by_username=founder.username,
             my_invitation_status=mine.invitation_status,
             my_share_status=mine.share_status,
             created_at=datetime(2026, 11, day, 10, 0),
+            public_key_pem=None,
             key_id=_key_id(name) if has_key else None,
             members=members,
         )
@@ -111,7 +113,7 @@ def build_demo_data(session: Session) -> DemoData:
 
     def make_request(
         request_id: int,
-        group: Group,
+        group: GroupDetail,
         initiator: User,
         doc_name: str,
         text: str,
@@ -119,10 +121,10 @@ def build_demo_data(session: Session) -> DemoData:
         approvals: int,
         rejections: int = 0,
         tampered: bool = False,
-    ) -> SignRequest:
+    ) -> SignRequestDetail:
         content = text.encode()
         digest = sha256(content + b"!" if tampered else content).hexdigest()
-        return SignRequest(
+        return SignRequestDetail(
             id=request_id,
             group_id=group.id,
             group_name=group.name,
@@ -136,6 +138,7 @@ def build_demo_data(session: Session) -> DemoData:
             rejections=rejections,
             created_at=datetime(2026, 11, 4, 8 + request_id, 15),
             doc_content=content,
+            responses=(),
         )
 
     pending, completed = SignRequestStatus.PENDING, SignRequestStatus.COMPLETED

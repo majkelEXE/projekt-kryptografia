@@ -37,6 +37,32 @@ class SignRequestStatus(StrEnum):
     EXPIRED = "expired"
 
 
+class Decision(StrEnum):
+    APPROVED = "approved"
+    REJECTED = "rejected"
+
+
+class SignRequestRole(StrEnum):
+    INCOMING = "incoming"
+    MINE = "mine"
+
+
+class NotificationType(StrEnum):
+    GROUP_INVITATION = "group_invitation"
+    GROUP_DECLINED = "group_declined"
+    GROUP_READY = "group_ready"
+    SHARE_READY = "share_ready"
+    GROUP_ACTIVE = "group_active"
+    GROUP_FAILED = "group_failed"
+    SIGN_REQUEST_NEW = "sign_request_new"
+    SIGN_REQUEST_APPROVAL = "sign_request_approval"
+    SIGN_REQUEST_REJECTED = "sign_request_rejected"
+    SIGN_REQUEST_COMPLETED = "sign_request_completed"
+    SIGN_REQUEST_CANCELLED = "sign_request_cancelled"
+    USER_ONLINE = "user_online"
+    USER_OFFLINE = "user_offline"
+
+
 @dataclass(frozen=True)
 class User:
     id: int
@@ -53,26 +79,37 @@ class GroupMember:
 
 
 @dataclass(frozen=True)
-class Group:
+class GroupSummary:
     id: int
     name: str
     threshold: int
+    member_count: int
     status: GroupStatus
     created_by: int
     created_by_username: str
     my_invitation_status: InvitationStatus
     my_share_status: ShareStatus
     created_at: datetime
-    key_id: str | None
-    members: tuple[GroupMember, ...]
-
-    @property
-    def member_count(self) -> int:
-        return len(self.members)
 
 
 @dataclass(frozen=True)
-class SignRequest:
+class GroupDetail(GroupSummary):
+    public_key_pem: str | None
+    key_id: str | None
+    members: tuple[GroupMember, ...]
+
+
+@dataclass(frozen=True)
+class SignResponse:
+    user_id: int
+    username: str
+    decision: Decision
+    reason: str | None
+    created_at: datetime
+
+
+@dataclass(frozen=True)
+class SignRequestSummary:
     id: int
     group_id: int
     group_name: str
@@ -85,7 +122,22 @@ class SignRequest:
     approvals: int
     rejections: int
     created_at: datetime
+
+
+@dataclass(frozen=True)
+class SignRequestDetail(SignRequestSummary):
     doc_content: bytes
+    responses: tuple[SignResponse, ...]
+
+
+@dataclass(frozen=True)
+class Notification:
+    """Short WebSocket message; the client then refreshes data over REST."""
+
+    type: NotificationType
+    group_id: int | None = None
+    request_id: int | None = None
+    user_id: int | None = None
 
 
 @dataclass(frozen=True)

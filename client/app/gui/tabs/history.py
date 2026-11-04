@@ -8,13 +8,13 @@ from client.app.gui.widgets import (
     format_datetime,
     show_not_implemented,
 )
-from client.app.models import SignRequest, SignRequestStatus
+from client.app.models import SignRequestStatus, SignRequestSummary
 
 
 class HistoryTab(QWidget):
     def __init__(self) -> None:
         super().__init__()
-        self._requests: list[SignRequest] = []
+        self._requests: list[SignRequestSummary] = []
 
         self._table = Table(
             ["Dokument", "Grupa", "Inicjator", "Status", "Zebrane udziały", "Odrzucenia", "Utworzono"]
@@ -31,7 +31,7 @@ class HistoryTab(QWidget):
         layout.addLayout(buttons)
         self._update_buttons()
 
-    def set_requests(self, requests: list[SignRequest]) -> None:
+    def set_requests(self, requests: list[SignRequestSummary]) -> None:
         self._requests = sorted(requests, key=lambda request: request.created_at, reverse=True)
         self._table.set_rows([
             [

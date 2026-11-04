@@ -16,7 +16,7 @@ from PySide6.QtWidgets import (
 )
 
 from client.app.gui.widgets import Table, format_datetime, show_not_implemented
-from client.app.models import SignRequest
+from client.app.models import SignRequestDetail
 
 
 def document_preview(content: bytes) -> str:
@@ -32,7 +32,7 @@ def document_preview(content: bytes) -> str:
 class IncomingRequestsTab(QWidget):
     def __init__(self) -> None:
         super().__init__()
-        self._requests: list[SignRequest] = []
+        self._requests: list[SignRequestDetail] = []
 
         self._table = Table(["Dokument", "Grupa", "Inicjator", "Utworzono", "Zebrane udziały"])
         self._table.itemSelectionChanged.connect(self._show_selected)
@@ -70,7 +70,7 @@ class IncomingRequestsTab(QWidget):
         layout.addWidget(self._details, stretch=2)
         self._show_selected()
 
-    def set_requests(self, requests: list[SignRequest]) -> None:
+    def set_requests(self, requests: list[SignRequestDetail]) -> None:
         self._requests = list(requests)
         self._table.set_rows([
             [

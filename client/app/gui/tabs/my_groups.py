@@ -18,7 +18,7 @@ from client.app.gui.widgets import (
     Table,
     show_not_implemented,
 )
-from client.app.models import Group, GroupStatus, InvitationStatus, ShareStatus
+from client.app.models import GroupDetail, GroupStatus, InvitationStatus, ShareStatus
 from client.app.session import Session
 
 
@@ -26,7 +26,7 @@ class MyGroupsTab(QWidget):
     def __init__(self, session: Session) -> None:
         super().__init__()
         self._session = session
-        self._groups: list[Group] = []
+        self._groups: list[GroupDetail] = []
 
         self._table = Table(["Nazwa", "Założyciel", "Próg", "Status", "Moje zaproszenie"])
         self._table.itemSelectionChanged.connect(self._show_selected)
@@ -65,7 +65,7 @@ class MyGroupsTab(QWidget):
         layout.addWidget(self._details, stretch=1)
         self._show_selected()
 
-    def set_groups(self, groups: list[Group]) -> None:
+    def set_groups(self, groups: list[GroupDetail]) -> None:
         self._groups = list(groups)
         self._table.set_rows([
             [
