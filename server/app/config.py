@@ -21,6 +21,10 @@ class Settings(BaseSettings):
     jwt_algorithm: Literal["HS256", "HS384", "HS512"] = "HS256"
     jwt_expire_minutes: int = Field(default=60, gt=0)
     seed_password: str
+    host: str = "0.0.0.0"
+    port: int = 8000
+    tls_certfile: Path = SERVER_DIR / "certs" / "server.crt"
+    tls_keyfile: Path = SERVER_DIR / "certs" / "server.key"
 
 
 settings = Settings()

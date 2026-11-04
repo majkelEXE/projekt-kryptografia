@@ -78,13 +78,37 @@ cp server/.env.example server/.env
 Set `SSS_JWT_SECRET` (at least 32 characters) and `SSS_SEED_PASSWORD` in
 `server/.env`. The server does not start without them.
 
+### Running over HTTPS
+
+Clients connect only over TLS and pin the server certificate instead of
+trusting public certificate authorities. Generate the certificate once on the
+computer that runs the server, passing every address the clients will use
+(`localhost` and `127.0.0.1` are always included):
+
+```sh
+python3 -m server.generate_cert --host 192.168.1.100
+python3 -m server.run
+```
+
+This creates `server/certs/server.crt` and `server/certs/server.key`, then
+starts the server on `https://0.0.0.0:8000` (`SSS_HOST`, `SSS_PORT`). The
+private key never leaves the server and `server/certs/` is ignored by git.
+Give `server.crt` to the client application; a client with a different
+certificate refuses to connect. The generator prints the certificate's
+SHA-256 fingerprint so it can be compared on both sides. To change the
+addresses, delete both files and generate them again; every client then
+needs the new `server.crt`.
+
+### Local development
+
 ```sh
 uvicorn server.app.main:app --reload
 ```
 
-The API documentation is available at `http://127.0.0.1:8000/docs`. Add
-`--host 0.0.0.0` to accept connections from other computers in the local
-network.
+This runs without TLS, so use it only on your own computer. The API
+documentation is available at `http://127.0.0.1:8000/docs`.
+
+### Accounts and API
 
 On the first start the server creates `server/server.db` and the accounts
 `maciej`, `piotr`, `mateusz` and `michal`, all with the password from
