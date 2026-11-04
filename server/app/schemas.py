@@ -1,24 +1,36 @@
 """Request and response bodies of the REST API and WebSocket events.
 
 Binary values (documents, signatures) travel as base64 strings.
-Envelopes and public keys are opaque strings produced by the client.
+Shares use the JSON format of client.app.crypto.serialization.serialize_share.
 """
 
 from datetime import datetime
 from enum import StrEnum
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import Base64Bytes, BaseModel, Field
 
 from server.app.models import (
     Decision,
     GroupStatus,
-    Role,
+    InvitationStatus,
     ShareStatus,
     SignRequestStatus,
 )
 
 Sha256Hex = Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
+HexInt = Annotated[str, Field(pattern=r"^[0-9a-f]{1,132}$")]
+
+
+class SharePayload(BaseModel):
+    format: Literal["sss-share"]
+    version: Literal[1]
+    curve: str = Field(min_length=1)
+    x: HexInt
+    y: HexInt
+    threshold: int = Field(ge=1)
+    field: HexInt
+    key_id: Sha256Hex
 
 
 class LoginRequest(BaseModel):
@@ -34,30 +46,19 @@ class TokenResponse(BaseModel):
 class UserOut(BaseModel):
     id: int
     username: str
-    role: Role
-    has_identity_key: bool
     online: bool = False
-
-
-class PublicKeyIn(BaseModel):
-    public_key: str = Field(min_length=1)
-
-
-class PublicKeyOut(BaseModel):
-    user_id: int
-    public_key: str
 
 
 class GroupCreate(BaseModel):
     name: str = Field(min_length=1, max_length=128)
     threshold: int = Field(ge=2)
-    member_ids: list[int] = Field(min_length=2)
+    invitee_ids: list[int] = Field(min_length=1)
 
 
 class GroupMemberOut(BaseModel):
     user_id: int
     username: str
-    share_index: int
+    invitation_status: InvitationStatus
     share_status: ShareStatus
 
 
@@ -67,7 +68,10 @@ class GroupSummary(BaseModel):
     threshold: int
     member_count: int
     status: GroupStatus
-    my_share_status: ShareStatus | None = None
+    created_by: int
+    created_by_username: str
+    my_invitation_status: InvitationStatus
+    my_share_status: ShareStatus
     created_at: datetime
 
 
@@ -77,32 +81,19 @@ class GroupDetail(GroupSummary):
     members: list[GroupMemberOut]
 
 
-class ShareEnvelopeIn(BaseModel):
-    user_id: int
-    envelope: str = Field(min_length=1)
-
-
-class DistributionIn(BaseModel):
-    public_key_pem: str = Field(min_length=1)
-    key_id: Sha256Hex
-    envelopes: list[ShareEnvelopeIn] = Field(min_length=2)
-
-
-class EnvelopeOut(BaseModel):
-    envelope: str
-
-
 class SignRequestCreate(BaseModel):
     group_id: int
     doc_name: str = Field(min_length=1, max_length=255)
     doc_sha256: Sha256Hex
     doc_content: Base64Bytes
+    share: SharePayload
 
 
 class SignResponseOut(BaseModel):
     user_id: int
     username: str
     decision: Decision
+    reason: str | None
     created_at: datetime
 
 
@@ -121,18 +112,8 @@ class SignRequestSummary(BaseModel):
     created_at: datetime
 
 
-class ApprovalEnvelopeOut(BaseModel):
-    user_id: int
-    envelope: str
-
-
 class SignRequestDetail(SignRequestSummary):
     doc_content: Base64Bytes
-    responses: list[SignResponseOut]
-    envelopes: list[ApprovalEnvelopeOut] = []
-
-
-class AuditEntry(SignRequestSummary):
     responses: list[SignResponseOut]
 
 
@@ -142,11 +123,11 @@ class SignRequestRole(StrEnum):
 
 
 class ApproveIn(BaseModel):
-    envelope: str = Field(min_length=1)
+    share: SharePayload
 
 
-class SignatureIn(BaseModel):
-    signature: Base64Bytes
+class RejectIn(BaseModel):
+    reason: str | None = Field(default=None, max_length=500)
 
 
 class SignatureOut(BaseModel):
@@ -155,11 +136,17 @@ class SignatureOut(BaseModel):
 
 
 class WsEventType(StrEnum):
-    SHARE_AVAILABLE = "share_available"
+    GROUP_INVITATION = "group_invitation"
+    GROUP_DECLINED = "group_declined"
+    GROUP_READY = "group_ready"
+    SHARE_READY = "share_ready"
+    GROUP_ACTIVE = "group_active"
+    GROUP_FAILED = "group_failed"
     SIGN_REQUEST_NEW = "sign_request_new"
     SIGN_REQUEST_APPROVAL = "sign_request_approval"
     SIGN_REQUEST_REJECTED = "sign_request_rejected"
     SIGN_REQUEST_COMPLETED = "sign_request_completed"
+    SIGN_REQUEST_CANCELLED = "sign_request_cancelled"
     USER_ONLINE = "user_online"
     USER_OFFLINE = "user_offline"
 
