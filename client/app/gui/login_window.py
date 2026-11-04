@@ -69,6 +69,13 @@ class LoginWindow(QWidget):
         self._error.setText(message)
         self._error.show()
 
+    def reset(self) -> None:
+        """Prepare the form for a new login, keeping the address and username."""
+        self.set_busy(False)
+        self._password.clear()
+        self._error.hide()
+        self._password.setFocus()
+
     def set_busy(self, busy: bool) -> None:
         """Block the form while a login request is running."""
         for widget in (self._address, self._username, self._password, self._login_button):
