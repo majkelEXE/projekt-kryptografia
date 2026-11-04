@@ -1,7 +1,7 @@
 """Database tables.
 
-Envelopes and public keys are stored as opaque text. The server never
-decrypts envelopes and never sees shares or group private keys.
+Shares and group private keys are never stored here. The server keeps
+them in memory only while creating a group key or collecting a signature.
 """
 
 from datetime import UTC, datetime
@@ -62,7 +62,6 @@ class User(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     username: Mapped[str] = mapped_column(String(64), unique=True)
     password_hash: Mapped[str] = mapped_column(String(255))
-    identity_public_key: Mapped[str | None] = mapped_column(Text)
 
 
 class Group(Base):
@@ -92,7 +91,6 @@ class GroupMember(Base):
     share_status: Mapped[ShareStatus] = mapped_column(
         _str_enum(ShareStatus), default=ShareStatus.AWAITING
     )
-    share_envelope: Mapped[str | None] = mapped_column(Text)
 
     group: Mapped[Group] = relationship(back_populates="members")
 
@@ -123,7 +121,6 @@ class SignResponse(Base):
     )
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), primary_key=True)
     decision: Mapped[Decision] = mapped_column(_str_enum(Decision))
-    envelope: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(default=_utc_now)
 
     request: Mapped[SignRequest] = relationship(back_populates="responses")

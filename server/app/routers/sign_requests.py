@@ -6,7 +6,6 @@ from server.app.database import DbSession
 from server.app.placeholders import not_implemented
 from server.app.schemas import (
     ApproveIn,
-    SignatureIn,
     SignatureOut,
     SignRequestCreate,
     SignRequestDetail,
@@ -22,7 +21,7 @@ router = APIRouter(prefix="/sign-requests", tags=["sign requests"])
 def create_sign_request(
     body: SignRequestCreate, user: CurrentUser, db: DbSession
 ) -> SignRequestDetail:
-    """Ask the other group members to approve signing a document."""
+    """Submit a document with the initiator's share and notify the group."""
     not_implemented()
 
 
@@ -38,13 +37,13 @@ def list_sign_requests(
 def get_sign_request(
     request_id: int, user: CurrentUser, db: DbSession
 ) -> SignRequestDetail:
-    """Return the document and responses; envelopes only for the initiator."""
+    """Return the document and the members' responses."""
     not_implemented()
 
 
 @router.post("/{request_id}/approve", status_code=status.HTTP_204_NO_CONTENT)
 def approve(request_id: int, body: ApproveIn, user: CurrentUser, db: DbSession) -> None:
-    """Approve and attach the member's share sealed for the initiator."""
+    """Approve and submit the member's share for signing."""
     not_implemented()
 
 
@@ -57,14 +56,6 @@ def reject(request_id: int, user: CurrentUser, db: DbSession) -> None:
 @router.post("/{request_id}/cancel", status_code=status.HTTP_204_NO_CONTENT)
 def cancel(request_id: int, user: CurrentUser, db: DbSession) -> None:
     """Cancel a pending request; initiator only."""
-    not_implemented()
-
-
-@router.post("/{request_id}/complete", status_code=status.HTTP_204_NO_CONTENT)
-def complete(
-    request_id: int, body: SignatureIn, user: CurrentUser, db: DbSession
-) -> None:
-    """Store the signature and clear the envelopes; initiator only."""
     not_implemented()
 
 

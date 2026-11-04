@@ -4,13 +4,7 @@ from fastapi import APIRouter, status
 
 from server.app.database import DbSession
 from server.app.placeholders import not_implemented
-from server.app.schemas import (
-    DistributionIn,
-    EnvelopeOut,
-    GroupCreate,
-    GroupDetail,
-    GroupSummary,
-)
+from server.app.schemas import GroupCreate, GroupDetail, GroupSummary, SharePayload
 from server.app.security import CurrentUser
 
 router = APIRouter(prefix="/groups", tags=["groups"])
@@ -34,21 +28,13 @@ def get_group(group_id: int, user: CurrentUser, db: DbSession) -> GroupDetail:
     not_implemented()
 
 
-@router.post("/{group_id}/distribution", status_code=status.HTTP_204_NO_CONTENT)
-def distribute_shares(
-    group_id: int, body: DistributionIn, user: CurrentUser, db: DbSession
-) -> None:
-    """Store the group public key and one sealed share per member."""
-    not_implemented()
-
-
-@router.get("/{group_id}/my-share", response_model=EnvelopeOut)
-def get_my_share(group_id: int, user: CurrentUser, db: DbSession) -> EnvelopeOut:
-    """Return the envelope with the member's share."""
+@router.get("/{group_id}/my-share", response_model=SharePayload)
+def get_my_share(group_id: int, user: CurrentUser, db: DbSession) -> SharePayload:
+    """Return the member's new share while the group key is being created."""
     not_implemented()
 
 
 @router.post("/{group_id}/shares/ack", status_code=status.HTTP_204_NO_CONTENT)
 def acknowledge_share(group_id: int, user: CurrentUser, db: DbSession) -> None:
-    """Mark the member's share as saved and clear its envelope."""
+    """Mark the member's share as saved on their computer."""
     not_implemented()
