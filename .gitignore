@@ -7,3 +7,5 @@ __pycache__/
 
 /keyset/
 share-*.json
+
+/server/certs/
