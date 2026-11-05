@@ -6,7 +6,7 @@ from typing import Literal
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-SERVER_DIR = Path(__file__).resolve().parent.parent
+SERVER_DIR = Path(__file__).resolve().parents[2]
 
 
 class Settings(BaseSettings):
