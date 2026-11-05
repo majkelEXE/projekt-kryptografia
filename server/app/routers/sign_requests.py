@@ -4,7 +4,7 @@ from fastapi import APIRouter, BackgroundTasks, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
-from server.app.database import DbSession
+from server.app.core.database import DbSession
 from server.app.models import (
     Decision,
     Group,
@@ -13,7 +13,7 @@ from server.app.models import (
     SignRequestStatus,
     SignResponse,
 )
-from server.app.placeholders import not_implemented
+from server.app.core.placeholders import not_implemented
 from server.app.schemas import (
     ApproveIn,
     RejectIn,
@@ -26,8 +26,8 @@ from server.app.schemas import (
     WsEvent,
     WsEventType,
 )
-from server.app.security import CurrentUser
-from server.app.ws_hub import hub
+from server.app.core.security import CurrentUser
+from server.app.services.notifications import hub
 
 router = APIRouter(prefix="/sign-requests", tags=["sign requests"])
 

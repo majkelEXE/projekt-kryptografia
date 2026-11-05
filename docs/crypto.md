@@ -222,7 +222,7 @@ validate_curve(
 
 ### Dataclass: `Share`
 
-`client.app.crypto.sss.Share` is a frozen dataclass with the following fields:
+`common.crypto.sss.Share` is a frozen dataclass with the following fields:
 
 ```python
 @dataclass(frozen=True)
@@ -254,7 +254,7 @@ not enforce the fingerprint's length or hexadecimal syntax.
 
 ### Serialization: version 1 JSON
 
-`client.app.crypto.serialization.serialize_share()` encodes one `Share` as a
+`common.crypto.serialization.serialize_share()` encodes one `Share` as a
 UTF-8 JSON object. `deserialize_share()` restores it. The object must contain
 exactly these eight fields:
 
@@ -287,8 +287,8 @@ The following share
 ```python
 from cryptography.hazmat.primitives.asymmetric import ec
 
-from client.app.crypto.keys import field_for_curve
-from client.app.crypto.sss import Share
+from common.crypto.keys import field_for_curve
+from common.crypto.sss import Share
 
 share = Share(
     x=1,
@@ -323,7 +323,7 @@ exports plaintext JSON files through `client.app.storage.shares`.
 
 ## SSS functions
 
-Defined in `client.app.crypto.sss`.
+Defined in `common.crypto.sss`.
 
 ### `split_secret`
 
@@ -403,7 +403,7 @@ using that key's curve, and call `validate_private_key()`.
 
 ## Share serialization functions
 
-Defined in `client.app.crypto.serialization`. Both functions use the version 1
+Defined in `common.crypto.serialization`. Both functions use the version 1
 JSON contract above. Unlike the general SSS functions, they accept only fields
 matching the supported ECDSA curves' group orders.
 
@@ -465,15 +465,15 @@ share's origin, integrity, or association with a trusted public key.
 Run the suite from the repository root in the configured virtual environment:
 
 ```sh
-python3 -m pytest client/tests -q
+python3 -m pytest common/tests client/tests/test_signing_workflow.py -q
 ```
 
 | Test module | Contract covered |
 | --- | --- |
-| [test_keys.py](../client/tests/test_keys.py) | Supported curves, key-pair generation, scalar conversion, invalid scalar types, scalar boundaries on all supported curves, curve group orders, fixed fingerprint vectors, rejection of unrelated keys, and key-type checks in conversion and validation. |
-| [test_sss.py](../client/tests/test_sss.py) | Public splitting and reconstruction APIs, independent polynomial vectors, every sufficient subset of small share sets, thresholds from 1 to n, and malformed or incompatible shares. |
-| [test_signatures.py](../client/tests/test_signatures.py) | ECDSA/SHA-256 interoperability in both directions, empty and binary documents, tampering, unrelated keys, malformed DER, and invalid API argument roles. |
-| [test_serialization.py](../client/tests/test_serialization.py) | Version 1 JSON schema, large integers on all supported curves, canonical hexadecimal values, metadata validation, duplicate fields, Unicode, and the exact size boundary. |
+| [test_keys.py](../common/tests/test_keys.py) | Supported curves, key-pair generation, scalar conversion, invalid scalar types, scalar boundaries on all supported curves, curve group orders, fixed fingerprint vectors, rejection of unrelated keys, and key-type checks in conversion and validation. |
+| [test_sss.py](../common/tests/test_sss.py) | Public splitting and reconstruction APIs, independent polynomial vectors, every sufficient subset of small share sets, thresholds from 1 to n, and malformed or incompatible shares. |
+| [test_signatures.py](../common/tests/test_signatures.py) | ECDSA/SHA-256 interoperability in both directions, empty and binary documents, tampering, unrelated keys, malformed DER, and invalid API argument roles. |
+| [test_serialization.py](../common/tests/test_serialization.py) | Version 1 JSON schema, large integers on all supported curves, canonical hexadecimal values, metadata validation, duplicate fields, Unicode, and the exact size boundary. |
 | [test_signing_workflow.py](../client/tests/test_signing_workflow.py) | Binary document reading, serialized-share reconstruction, public-key validation, signing, verification, and changed-document rejection at the minimum and maximum valid scalars on P-256, P-384, and P-521. |
 
 

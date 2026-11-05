@@ -7,7 +7,7 @@ from pathlib import Path
 
 from cryptography.exceptions import UnsupportedAlgorithm
 
-from client.app.crypto.keys import (
+from common.crypto.keys import (
     field_for_curve,
     generate_key_pair,
     int_to_private_key,
@@ -15,8 +15,8 @@ from client.app.crypto.keys import (
     public_key_to_fingerprint,
     validate_private_key,
 )
-from client.app.crypto.signatures import sign, verify
-from client.app.crypto.sss import reconstruct_secret, split_secret
+from common.crypto.signatures import sign, verify
+from common.crypto.sss import reconstruct_secret, split_secret
 from client.app.storage.documents import read_document
 from client.app.storage.keys import export_public_key, import_public_key
 from client.app.storage.shares import export_share, read_share

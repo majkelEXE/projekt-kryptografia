@@ -4,7 +4,7 @@ import sys
 
 import uvicorn
 
-from server.app.config import settings
+from server.app.core.config import settings
 
 
 def main() -> int:

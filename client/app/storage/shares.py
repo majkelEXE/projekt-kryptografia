@@ -5,12 +5,12 @@ from contextlib import suppress
 from os import PathLike
 from pathlib import Path
 
-from client.app.crypto.serialization import (
+from common.crypto.serialization import (
     MAX_SHARE_JSON_BYTES,
     deserialize_share,
     serialize_share,
 )
-from client.app.crypto.sss import Share
+from common.crypto.sss import Share
 
 
 def read_share(path: str | PathLike[str]) -> Share:

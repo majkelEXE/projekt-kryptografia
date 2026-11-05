@@ -6,7 +6,7 @@ sends the JWT in the ``Authorization: Bearer`` header. Documents and signatures
 travel as base64, shares in the JSON format of ``serialize_share``.
 """
 
-from client.app.crypto.sss import Share
+from common.crypto.sss import Share
 from client.app.models import (
     GroupDetail,
     GroupSummary,

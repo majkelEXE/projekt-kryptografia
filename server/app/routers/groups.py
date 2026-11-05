@@ -5,9 +5,9 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
-from server.app.database import DbSession
+from server.app.core.database import DbSession
 from server.app.models import Group, GroupMember, GroupStatus, InvitationStatus, User
-from server.app.placeholders import not_implemented
+from server.app.core.placeholders import not_implemented
 from server.app.schemas import (
     GroupCreate,
     GroupDetail,
@@ -17,8 +17,8 @@ from server.app.schemas import (
     WsEvent,
     WsEventType,
 )
-from server.app.security import CurrentUser
-from server.app.ws_hub import hub
+from server.app.core.security import CurrentUser
+from server.app.services.notifications import hub
 
 router = APIRouter(prefix="/groups", tags=["groups"])
 

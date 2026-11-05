@@ -11,7 +11,7 @@ from cryptography.hazmat.primitives.serialization import (
     load_pem_public_key,
 )
 
-from client.app.crypto.keys import validate_curve
+from common.crypto.keys import validate_curve
 
 
 def import_public_key(path: str | PathLike[str]) -> ec.EllipticCurvePublicKey:

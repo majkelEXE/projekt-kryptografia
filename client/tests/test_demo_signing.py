@@ -11,7 +11,7 @@ from cryptography.hazmat.primitives.asymmetric.utils import (
 )
 
 from client import demo
-from client.app.crypto.serialization import serialize_share
+from common.crypto.serialization import serialize_share
 from client.app.storage.keys import export_public_key, import_public_key
 from client.app.storage.shares import read_share
 

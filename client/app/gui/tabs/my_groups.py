@@ -19,7 +19,7 @@ from client.app.gui.widgets import (
     show_not_implemented,
 )
 from client.app.models import GroupDetail, GroupStatus, InvitationStatus, ShareStatus
-from client.app.session import Session
+from client.app.core.session import Session
 
 
 class MyGroupsTab(QWidget):

@@ -5,9 +5,9 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
-from server.app.database import SessionLocal, init_db
+from server.app.core.database import SessionLocal, init_db
 from server.app.routers import auth, groups, sign_requests, users, ws
-from server.app.seed import seed_users
+from server.app.core.seed import seed_users
 
 
 @asynccontextmanager

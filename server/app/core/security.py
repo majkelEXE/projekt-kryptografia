@@ -11,8 +11,8 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from server.app.config import settings
-from server.app.database import DbSession
+from server.app.core.config import settings
+from server.app.core.database import DbSession
 from server.app.models import User
 
 _hasher = PasswordHasher()

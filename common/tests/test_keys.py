@@ -3,7 +3,7 @@
 import pytest
 from cryptography.hazmat.primitives.asymmetric import ec
 
-from client.app.crypto.keys import (
+from common.crypto.keys import (
     field_for_curve,
     generate_key_pair,
     int_to_private_key,

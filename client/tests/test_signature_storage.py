@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from client.app.crypto.signatures import sign
+from common.crypto.signatures import sign
 from client.app.storage.signatures import export_signature, read_signature
 
 

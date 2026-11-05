@@ -3,9 +3,9 @@
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from server.app.config import settings
+from server.app.core.config import settings
 from server.app.models import User
-from server.app.security import hash_password
+from server.app.core.security import hash_password
 
 SEED_USERNAMES: tuple[str, ...] = ("maciej", "piotr", "mateusz", "michal")
 
