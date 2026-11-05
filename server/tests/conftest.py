@@ -16,7 +16,7 @@ os.environ["SSS_SEED_PASSWORD"] = "test-seed-password"
 
 from fastapi.testclient import TestClient  # noqa: E402
 
-from server.app.config import settings  # noqa: E402
+from server.app.core.config import settings  # noqa: E402
 from server.app.main import app  # noqa: E402
 
 

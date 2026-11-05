@@ -3,11 +3,11 @@
 from fastapi import APIRouter
 from sqlalchemy import select
 
-from server.app.database import DbSession
+from server.app.core.database import DbSession
 from server.app.models import User
 from server.app.schemas import UserOut
-from server.app.security import CurrentUser
-from server.app.ws_hub import hub
+from server.app.core.security import CurrentUser
+from server.app.services.notifications import hub
 
 router = APIRouter(prefix="/users", tags=["users"])
 

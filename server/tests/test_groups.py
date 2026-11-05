@@ -4,7 +4,7 @@ import itertools
 
 import pytest
 
-from server.app.ws_hub import hub
+from server.app.services.notifications import hub
 
 _names = itertools.count(1)
 

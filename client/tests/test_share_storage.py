@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from client.app.crypto.serialization import MAX_SHARE_JSON_BYTES, serialize_share
+from common.crypto.serialization import MAX_SHARE_JSON_BYTES, serialize_share
 from client.app.storage.shares import export_share, read_share
 
 

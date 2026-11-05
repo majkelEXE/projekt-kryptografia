@@ -4,9 +4,9 @@ import pytest
 from sqlalchemy import inspect, select
 from starlette.websockets import WebSocketDisconnect
 
-from server.app.database import SessionLocal, engine
+from server.app.core.database import SessionLocal, engine
 from server.app.models import User
-from server.app.seed import SEED_USERNAMES
+from server.app.core.seed import SEED_USERNAMES
 
 PROTECTED_ENDPOINTS = [
     ("GET", "/me"),

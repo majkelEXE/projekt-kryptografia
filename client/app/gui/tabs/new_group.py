@@ -15,7 +15,7 @@ from PySide6.QtWidgets import (
 
 from client.app.gui.widgets import show_not_implemented
 from client.app.models import User
-from client.app.session import Session
+from client.app.core.session import Session
 
 
 class NewGroupTab(QWidget):

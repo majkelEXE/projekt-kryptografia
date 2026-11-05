@@ -11,7 +11,7 @@ from cryptography.hazmat.primitives.serialization import (
     PublicFormat,
 )
 
-from client.app.crypto.keys import public_key_to_fingerprint
+from common.crypto.keys import public_key_to_fingerprint
 from client.app.storage.keys import export_public_key, import_public_key
 
 

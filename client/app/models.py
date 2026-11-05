@@ -1,6 +1,6 @@
 """Client-side views of the server data.
 
-Field names and status values follow server/app/schemas.py and server/app/models.py.
+Field names and status values follow server/app/schemas/ and server/app/models/.
 """
 
 from dataclasses import dataclass

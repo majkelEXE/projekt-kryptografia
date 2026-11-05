@@ -3,16 +3,16 @@
 import pytest
 from cryptography.hazmat.primitives.asymmetric import ec
 
-from client.app.crypto.keys import (
+from common.crypto.keys import (
     field_for_curve,
     int_to_private_key,
     private_key_to_value,
     public_key_to_fingerprint,
     validate_private_key,
 )
-from client.app.crypto.serialization import deserialize_share, serialize_share
-from client.app.crypto.signatures import sign, verify
-from client.app.crypto.sss import reconstruct_secret, split_secret
+from common.crypto.serialization import deserialize_share, serialize_share
+from common.crypto.signatures import sign, verify
+from common.crypto.sss import reconstruct_secret, split_secret
 from client.app.storage.documents import read_document
 
 

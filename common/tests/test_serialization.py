@@ -6,13 +6,13 @@ from dataclasses import replace
 import pytest
 from cryptography.hazmat.primitives.asymmetric import ec
 
-from client.app.crypto.keys import field_for_curve
-from client.app.crypto.serialization import (
+from common.crypto.keys import field_for_curve
+from common.crypto.serialization import (
     MAX_SHARE_JSON_BYTES,
     deserialize_share,
     serialize_share,
 )
-from client.app.crypto.sss import Share
+from common.crypto.sss import Share
 
 
 @pytest.mark.parametrize("curve", [ec.SECP256R1(), ec.SECP384R1(), ec.SECP521R1()])

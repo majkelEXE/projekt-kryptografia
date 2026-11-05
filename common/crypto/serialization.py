@@ -5,8 +5,8 @@ import re
 
 from cryptography.hazmat.primitives.asymmetric import ec
 
-from client.app.crypto.keys import field_for_curve
-from client.app.crypto.sss import Share
+from common.crypto.keys import field_for_curve
+from common.crypto.sss import Share
 
 
 MAX_SHARE_JSON_BYTES = 4096

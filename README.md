@@ -1,5 +1,55 @@
 # Group Document Signing with Shamir Secret Sharing and ECDSA
 
+## Project structure
+
+```text
+common/                    used by both the server and the client
+├── crypto/
+│   ├── sss.py             Shamir Secret Sharing: Share, split_secret, reconstruct_secret
+│   ├── keys.py            ECDSA key generation, key ID and key validation
+│   ├── signatures.py      ECDSA/SHA-256 signing and verification
+│   └── serialization.py   JSON format of a share
+└── tests/
+
+server/
+├── app/
+│   ├── main.py            FastAPI application
+│   ├── core/              configuration, database, passwords and JWT, seed accounts
+│   ├── models/            SQLAlchemy tables, one file per area, statuses in enums.py
+│   ├── schemas/           Pydantic request and response bodies, one file per area
+│   ├── routers/           REST and WebSocket endpoints
+│   └── services/          logic that is neither an endpoint nor a table
+├── generate_cert.py       python -m server.generate_cert
+├── run.py                 python -m server.run (HTTPS)
+└── tests/
+
+client/
+├── app/                   desktop application: python -m client.app
+│   ├── __main__.py
+│   ├── core/              settings (QSettings) and the logged-in session
+│   ├── models.py          server data as seen by the client
+│   ├── api/               REST client and WebSocket notifications
+│   ├── storage/           reading and writing documents, keys, signatures and shares
+│   └── gui/
+│       ├── windows/       login window and main window
+│       ├── tabs/          the seven views of the main window
+│       ├── widgets/       table, file picker, status labels
+│       └── demo_data.py   sample data until the tabs load it from the server
+├── demo.py                command-line demo: python -m client.demo
+└── tests/
+
+docs/                      reference of the crypto and storage modules
+assumptions/               project assumptions (in Polish)
+conftest.py                test fixtures shared by common/tests and client/tests
+```
+
+Every package imports the others by their full path (`common.crypto.sss`,
+`server.app.core.config`), so run all commands from the repository root.
+`server.app.models` and `server.app.schemas` re-export their classes, so
+`from server.app.models import Group` works regardless of the file a class
+lives in. Server logic that is neither an endpoint nor a table, such as the
+WebSocket hub in `services/notifications.py`, belongs in `server/app/services/`.
+
 ## Local demo
 
 Run from the repository root using the virtual environment:
@@ -63,7 +113,7 @@ require shares or a private key and writes no files.
 ## Tests
 
 ```sh
-python3 -m pytest client/tests -q
+python3 -m pytest common/tests client/tests -q
 ```
 
 ## Server
@@ -125,8 +175,8 @@ invitations (`POST /groups`, `GET /groups`, `GET /groups/{id}`, `accept`,
 group key and anything that sends a share are placeholders that return
 `501 Not Implemented`.
 
-Tables are created without migrations. After changing `server/app/models.py`,
-delete `server/server.db` before starting the server.
+Tables are created without migrations. After changing the tables in
+`server/app/models/`, delete `server/server.db` before starting the server.
 
 ### Server tests
 
@@ -149,12 +199,6 @@ The login window asks for the server address (`host:port`, remembered between
 runs), username and password. Logging in through the server is not
 implemented yet: any credentials open the main window in demo mode with
 sample groups, shares and signing requests. Buttons that need the server or
-share files show "Jeszcze niezaimplementowane".
-
-Layout of `client/app`:
-
-- `gui/`: login window, main window and its tabs in `gui/tabs/`
-- `api/rest.py`: one method per REST endpoint (placeholders)
-- `api/ws.py`: WebSocket notifications as Qt signals (placeholder)
-- `models.py`: groups, signing requests and statuses mirroring the server schemas
-- `crypto/` and `storage/`: SSS, ECDSA and file formats, also used by the CLI demo
+share files show "Jeszcze niezaimplementowane". The REST and WebSocket
+clients in `client/app/api/` are placeholders. See
+[Project structure](#project-structure) for the layout of `client/app`.

@@ -8,7 +8,7 @@ from fastapi import Depends
 from sqlalchemy import create_engine, event
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
-from server.app.config import settings
+from server.app.core.config import settings
 
 engine = create_engine(
     f"sqlite:///{settings.database_path}",

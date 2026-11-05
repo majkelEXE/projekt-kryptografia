@@ -23,7 +23,7 @@ from client.app.gui.tabs.new_group import NewGroupTab
 from client.app.gui.tabs.new_signature import NewSignatureTab
 from client.app.gui.tabs.verify import VerifyTab
 from client.app.models import SignRequestStatus
-from client.app.session import Session
+from client.app.core.session import Session
 
 
 class MainWindow(QMainWindow):

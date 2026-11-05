@@ -6,9 +6,9 @@ import jwt
 import pytest
 from sqlalchemy import select
 
-from server.app import security
-from server.app.config import settings
-from server.app.database import SessionLocal
+from server.app.core import security
+from server.app.core.config import settings
+from server.app.core.database import SessionLocal
 from server.app.models import User
 
 

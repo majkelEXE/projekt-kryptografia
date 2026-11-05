@@ -16,7 +16,7 @@ from client.app.models import (
     SignRequestStatus,
     User,
 )
-from client.app.session import Session
+from client.app.core.session import Session
 
 _OTHER_USERNAMES = ("maciej", "piotr", "mateusz", "michal")
 

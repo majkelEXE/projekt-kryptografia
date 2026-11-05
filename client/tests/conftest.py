@@ -1,23 +1,8 @@
-"""Synthetic inputs and file-output fault injection shared by the tests."""
+"""File-output fault injection shared by the client tests."""
 
 from pathlib import Path
 
 import pytest
-from cryptography.hazmat.primitives.asymmetric import ec
-
-from client.app.crypto.keys import field_for_curve
-from client.app.crypto.sss import Share
-
-
-@pytest.fixture
-def key_pair():
-    private_key = ec.derive_private_key(67, ec.SECP256R1())
-    return private_key, private_key.public_key()
-
-
-@pytest.fixture
-def share():
-    return Share(1, 8, 2, field_for_curve(ec.SECP256R1()), "test-key")
 
 
 @pytest.fixture

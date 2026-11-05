@@ -2,9 +2,9 @@
 
 from fastapi import APIRouter, HTTPException, status
 
-from server.app.database import DbSession
+from server.app.core.database import DbSession
 from server.app.schemas import LoginRequest, TokenResponse, UserOut
-from server.app.security import CurrentUser, authenticate, create_access_token
+from server.app.core.security import CurrentUser, authenticate, create_access_token
 
 router = APIRouter(tags=["auth"])
 

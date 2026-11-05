@@ -12,7 +12,7 @@ import itertools
 import pytest
 from sqlalchemy import select
 
-from server.app.database import SessionLocal
+from server.app.core.database import SessionLocal
 from server.app.models import (
     Decision,
     Group,
@@ -25,7 +25,7 @@ from server.app.models import (
     SignResponse,
     User,
 )
-from server.app.ws_hub import hub
+from server.app.services.notifications import hub
 
 _names = itertools.count(1)
 SIGNATURE = bytes.fromhex("3006020101020102")

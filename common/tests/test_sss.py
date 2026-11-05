@@ -5,7 +5,7 @@ from itertools import combinations
 
 import pytest
 
-from client.app.crypto.sss import Share, reconstruct_secret, split_secret
+from common.crypto.sss import Share, reconstruct_secret, split_secret
 
 
 @pytest.mark.parametrize("secret", [1, 16])
@@ -29,7 +29,7 @@ def test_all_sufficient_subsets_recover_secret(secret, threshold):
 
 def test_linear_split_handles_zero_draws_and_coordinate_collisions(monkeypatch):
     draws = iter([0, 3, 0, 0, 1, 2])
-    monkeypatch.setattr("client.app.crypto.sss.randbelow", lambda bound: next(draws))
+    monkeypatch.setattr("common.crypto.sss.randbelow", lambda bound: next(draws))
 
     shares = split_secret(5, 2, 3, 17, "key")
 

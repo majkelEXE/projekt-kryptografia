@@ -759,8 +759,14 @@ Nie są jeszcze gotowe:
 -   limit czasu na utworzenie klucza grupy i zapisanie udziałów;
 -   czas ważności JWT i sposób ponownego logowania;
 -   limit wielkości dokumentu oraz czas wygaśnięcia prośby;
--   gdzie umieścić moduły kryptograficzne używane przez serwer (dziś leżą w `client/app/crypto`);
 -   polityka po utracie udziału.
 
 Do czasu podjęcia tych decyzji nie należy utrwalać odpowiadających im formatów w bazie
 ani w plikach, bo późniejsza migracja będzie niepotrzebnie trudna.
+
+### Podjęte decyzje
+
+-   **Moduły kryptograficzne** (SSS, klucze, podpis i weryfikacja, format JSON udziału) leżą
+    w `common/crypto/`, bo korzystają z nich zarówno serwer, jak i klient. Zapis i odczyt
+    plików na komputerze użytkownika zostaje w `client/app/storage/`. Pełny układ katalogów
+    opisuje sekcja „Project structure” w `README.md`.

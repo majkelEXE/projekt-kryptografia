@@ -8,7 +8,7 @@ from cryptography.hazmat.primitives.asymmetric.utils import (
     encode_dss_signature,
 )
 
-from client.app.crypto.signatures import sign, verify
+from common.crypto.signatures import sign, verify
 
 
 @pytest.mark.parametrize("document", [b"", bytes(range(256)) + b"\r\nDocument\n"])
