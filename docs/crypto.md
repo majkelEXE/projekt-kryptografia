@@ -6,7 +6,7 @@ ECDSA key generation and validation, share serialization, document signing,
 signature verification, SSS splitting and key reconstruction.
 
 The signing workflow reconstructs the complete private key from SSS shares on
-the requesting device, then uses that key for ECDSA signing.
+the server, then uses that key for ECDSA signing.
 
 ## Signature functions
 
@@ -248,9 +248,11 @@ values; validation occurs in the functions that consume shares.
 
 The total share count (`n`), curve name, participant identity, and share-set
 identifier are not stored in `Share`. The serialization layer derives the curve
-name from `field`. A `key_id` identifies a signing key, not a particular split of
-that key. SSS and serialization accept any nonempty string as `key_id`; they do
-not enforce the fingerprint's length or hexadecimal syntax.
+name from `field`. In these modules a `key_id` identifies a signing key, not a
+particular split of that key; the application relies on the server never
+splitting a key twice (see [Integration limits](#integration-limits)). SSS and
+serialization accept any nonempty string as `key_id`; they do not enforce the
+fingerprint's length or hexadecimal syntax.
 
 ### Serialization: version 1 JSON
 
@@ -482,12 +484,13 @@ python3 -m pytest common/tests client/tests/test_signing_workflow.py -q
 - Public keys used to identify shares, validate reconstruction, and verify
   signatures must come from a trusted application source. These helpers do not
   establish that trust.
-- The share format has no share-set identifier. Repeated splits of the same
-  signing key can have identical metadata; reconstruction cannot distinguish
-  those splits from metadata alone. A share-set contract remains to be defined
-  before integrating distribution and signing requests.
+- The share format has no share-set identifier. The server generates a new
+  key for every group and never splits the same key twice, so `key_id`
+  identifies both the key and its share set. Callers must keep this
+  invariant; reconstruction cannot distinguish two splits of the same key.
 - Serialization and the current demo's share-file storage use plaintext.
-  Authenticated share encryption, password-based file protection, and
-  authenticated ECDH exchange remain to be integrated.
+  Authenticated share encryption and password-based file protection remain
+  to be integrated. Shares travel between the client and the server only
+  over TLS.
 - Callers control the lifetime of private keys, scalars, and share objects.
   Releasing Python references does not guarantee that their memory is erased.

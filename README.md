@@ -256,8 +256,9 @@ require shares or a private key and writes no files.
 ### Exit codes
 
 - `0`: generation or signing succeeded, or the signature is valid
-- `1`: the signature is invalid, including malformed signature bytes
-- `2`: invalid arguments, shares or public keys, unsupported algorithms, or file errors
+- `1`: the signature is well-formed but does not match the document and public key
+- `2`: invalid arguments, shares or public keys, malformed signature files,
+  unsupported algorithms, or file errors
 
 ### Tests
 
