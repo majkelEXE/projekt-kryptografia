@@ -119,6 +119,20 @@ def test_verification_rejects_modified_inputs(tmp_path, signing_input, key_pair,
     assert demo.main(["verify", str(document), str(signature), str(public_key)]) == 1
 
 
+@pytest.mark.parametrize("content", [b"", b"\x30\x00", b"not a signature"])
+def test_malformed_signature_file_is_reported_as_error(tmp_path, signing_input, capsys, content):
+    document, public_key, _ = signing_input
+    signature = tmp_path / "broken.sig"
+    signature.write_bytes(content)
+    capsys.readouterr()
+
+    assert demo.main(["verify", str(document), str(signature), str(public_key)]) == 2
+
+    output = capsys.readouterr()
+    assert "not a valid DER-encoded ECDSA signature" in output.err
+    assert output.out == ""
+
+
 def test_unreadable_document_returns_file_error_without_signature(tmp_path, signing_input):
     _, _, arguments = signing_input
     arguments = [arguments[0], str(tmp_path / "missing.pdf"), *arguments[2:]]
