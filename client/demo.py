@@ -20,7 +20,7 @@ from common.crypto.sss import reconstruct_secret, split_secret
 from client.app.storage.documents import read_document
 from client.app.storage.keys import export_public_key, import_public_key
 from client.app.storage.shares import export_share, read_share
-from client.app.storage.signatures import export_signature
+from client.app.storage.signatures import export_signature, read_signature
 
 
 def _create_directories(directory: Path) -> list[Path]:
@@ -183,7 +183,7 @@ def main(argv: list[str] | None = None) -> int:
             valid = verify(
                 public_key=import_public_key(args.public_key_path),
                 document_bytes=read_document(args.document_path),
-                signature=args.signature_path.read_bytes()
+                signature=read_signature(args.signature_path)
             )
             if valid:
                 print("Signature is valid.")
