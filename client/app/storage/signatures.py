@@ -6,6 +6,7 @@ from pathlib import Path
 
 from cryptography.hazmat.primitives.asymmetric.utils import decode_dss_signature
 
+
 def _require_valid_der_signature(signature: bytes) -> None:
     """Raise ValueError if the signature is not a valid DER-encoded ECDSA signature."""
     try:
@@ -17,7 +18,7 @@ def _require_valid_der_signature(signature: bytes) -> None:
 def read_signature(path: str | PathLike[str]) -> bytes:
     """Read DER-encoded signature bytes, rejecting malformed encoding."""
     signature = Path(path).read_bytes()
-    _require_valid_der_signature(signature) # check signature validity
+    _require_valid_der_signature(signature) # check encoding validity
     return signature
 
 
