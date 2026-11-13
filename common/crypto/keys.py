@@ -6,14 +6,15 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 
 
-_SUPPORTED_CURVES = {"secp256r1", "secp384r1", "secp521r1"}
+CURVE = ec.SECP256R1()
+SSS_FIELD = CURVE.group_order
 
 
 def validate_curve(curve: ec.EllipticCurve) -> None:
-    """Reject invalid curve arguments and curves unsupported by the project."""
+    """Reject invalid curve arguments and curves other than P-256."""
     if not isinstance(curve, ec.EllipticCurve):
         raise TypeError("Curve must be an elliptic curve.")
-    if curve.name not in _SUPPORTED_CURVES:
+    if curve.name != CURVE.name:
         raise ValueError(f"Unsupported elliptic curve: {curve.name}.")
 
 

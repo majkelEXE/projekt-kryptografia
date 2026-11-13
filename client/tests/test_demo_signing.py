@@ -1,5 +1,6 @@
 """CLI signing and verification enforce key bindings and output contracts."""
 
+import json
 from dataclasses import replace
 from pathlib import Path
 
@@ -83,11 +84,15 @@ def test_invalid_shares_do_not_produce_signature(tmp_path, signing_input, failur
             wrong_scalar = 2
         for filename in arguments[3:]:
             path = Path(filename)
+            if failure == "field":
+                # serialize_share() refuses a foreign field, so edit the stored JSON.
+                payload = json.loads(path.read_bytes())
+                payload["field"] = format(ec.SECP384R1().group_order, "x")
+                path.write_text(json.dumps(payload))
+                continue
             share = read_share(path)
             if failure == "key-id":
                 share = replace(share, key_id="unrelated-key")
-            elif failure == "field":
-                share = replace(share, field=ec.SECP384R1().group_order)
             else:
                 # A constant polynomial reconstructs a valid but unrelated key.
                 share = replace(share, y=wrong_scalar)

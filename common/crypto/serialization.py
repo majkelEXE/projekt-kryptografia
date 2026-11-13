@@ -3,32 +3,25 @@
 import json
 import re
 
-from cryptography.hazmat.primitives.asymmetric import ec
-
-from common.crypto.keys import field_for_curve
+from common.crypto.keys import CURVE, SSS_FIELD
 from common.crypto.sss import Share
 
 
 MAX_SHARE_JSON_BYTES = 4096
 
-_FIELDS_BY_CURVE = {
-    curve.name: field_for_curve(curve)
-    for curve in (ec.SECP256R1(), ec.SECP384R1(), ec.SECP521R1())
-}
-_CURVES_BY_FIELD = {field: curve for curve, field in _FIELDS_BY_CURVE.items()}
 _JSON_FIELDS = {"format", "version", "curve", "x", "y", "threshold", "field", "key_id"}
-_MAX_HEX_DIGITS = max(len(format(field, "x")) for field in _CURVES_BY_FIELD)
+_MAX_HEX_DIGITS = len(format(SSS_FIELD, "x"))
 
 
-def _validate_share(share: Share) -> str:
-    """Validate a share and return the curve matching its field."""
+def _validate_share(share: Share) -> None:
+    """Reject a share that is malformed or not defined over the P-256 group order."""
     if not isinstance(share, Share):
         raise TypeError("Share must be a Share object.")
     for value in (share.x, share.y, share.threshold, share.field):
         if type(value) is not int:
             raise TypeError("Share coordinates, threshold and field must be integers.")
-    if share.field not in _CURVES_BY_FIELD:
-        raise ValueError("Share field must match a supported curve's group order.")
+    if share.field != SSS_FIELD:
+        raise ValueError("Share field must be the P-256 group order.")
     if not 1 <= share.threshold < share.field:
         raise ValueError("Share threshold must be between 1 and field minus 1.")
     if not 1 <= share.x < share.field or not 0 <= share.y < share.field:
@@ -38,16 +31,15 @@ def _validate_share(share: Share) -> str:
     if not share.key_id:
         raise ValueError("Key ID must not be empty.")
     share.key_id.encode("utf-8")
-    return _CURVES_BY_FIELD[share.field]
 
 
 def serialize_share(share: Share) -> bytes:
-    """Return plaintext JSON bytes for one share on P-256, P-384 or P-521."""
-    curve = _validate_share(share)
+    """Return plaintext JSON bytes for one P-256 share."""
+    _validate_share(share)
     payload = {
         "format": "sss-share",
         "version": 1,
-        "curve": curve,
+        "curve": CURVE.name,
         "x": format(share.x, "x"),
         "y": format(share.y, "x"),
         "threshold": share.threshold,
@@ -105,8 +97,7 @@ def deserialize_share(data: bytes) -> Share:
         raise ValueError("Unsupported share format.")
     if type(payload["version"]) is not int or payload["version"] != 1:
         raise ValueError("Unsupported share version.")
-    curve = payload["curve"]
-    if not isinstance(curve, str) or curve not in _FIELDS_BY_CURVE:
+    if payload["curve"] != CURVE.name:
         raise ValueError("Unsupported elliptic curve.")
     share = Share(
         x=_decode_hex(payload["x"]),
@@ -119,6 +110,4 @@ def deserialize_share(data: bytes) -> Share:
         _validate_share(share)
     except (TypeError, ValueError):
         raise ValueError("Invalid share values or metadata.") from None
-    if share.field != _FIELDS_BY_CURVE[curve]:
-        raise ValueError("Share field does not match its curve.")
     return share
