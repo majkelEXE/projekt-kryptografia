@@ -5,16 +5,16 @@ from cryptography.hazmat.primitives.asymmetric import ec
 
 from common.crypto.keys import (
     SSS_FIELD,
-    field_for_curve,
     generate_key_pair,
     int_to_private_key,
     private_key_to_value,
     public_key_to_fingerprint,
+    validate_curve,
     validate_private_key,
 )
 
 
-def test_default_curves_are_p256():
+def test_keys_use_p256():
     private_key, public_key = generate_key_pair()
 
     assert isinstance(private_key.curve, ec.SECP256R1)
@@ -45,14 +45,10 @@ def test_scalar_conversion_preserves_known_key():
     assert restored.public_key().public_numbers() == original.public_key().public_numbers()
 
 
-@pytest.mark.parametrize(
-    "operation",
-    [
-        pytest.param(generate_key_pair, id="generate"),
-        pytest.param(lambda curve: int_to_private_key(67, curve), id="restore"),
-        pytest.param(field_for_curve, id="field"),
-    ],
-)
+def test_curve_validation_accepts_p256():
+    validate_curve(ec.SECP256R1())
+
+
 @pytest.mark.parametrize(
     "curve,error",
     [
@@ -60,9 +56,9 @@ def test_scalar_conversion_preserves_known_key():
         (ec.SECP521R1(), ValueError), (None, TypeError), (ec.SECP256R1, TypeError),
     ],
 )
-def test_curve_validation_at_each_entrypoint(operation, curve, error):
+def test_curve_validation_rejects_other_curves_and_types(curve, error):
     with pytest.raises(error):
-        operation(curve)
+        validate_curve(curve)
 
 
 @pytest.mark.parametrize("boundary", ["negative", "zero", "order"])
@@ -82,7 +78,6 @@ def test_noninteger_scalars_are_rejected(scalar):
 def test_sss_field_is_p256_group_order():
     # The order n of P-256 from FIPS 186-4, D.1.2.3.
     assert SSS_FIELD == 0xFFFFFFFF00000000FFFFFFFFFFFFFFFFBCE6FAADA7179E84F3B9CAC2FC632551
-    assert field_for_curve(ec.SECP256R1()) == SSS_FIELD
 
 
 @pytest.mark.parametrize(

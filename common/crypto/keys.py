@@ -18,12 +18,9 @@ def validate_curve(curve: ec.EllipticCurve) -> None:
         raise ValueError(f"Unsupported elliptic curve: {curve.name}.")
 
 
-def generate_key_pair(
-    curve: ec.EllipticCurve = ec.SECP256R1(),
-) -> tuple[ec.EllipticCurvePrivateKey, ec.EllipticCurvePublicKey]:
-    """Return a new ECDSA key pair for supported curves (default P-256)."""
-    validate_curve(curve)
-    private_key = ec.generate_private_key(curve)
+def generate_key_pair() -> tuple[ec.EllipticCurvePrivateKey, ec.EllipticCurvePublicKey]:
+    """Return a new ECDSA key pair on P-256."""
+    private_key = ec.generate_private_key(CURVE)
     return private_key, private_key.public_key()
 
 
@@ -36,18 +33,9 @@ def private_key_to_value(
     return private_key.private_numbers().private_value
 
 
-def int_to_private_key(
-    private_value: int, curve: ec.EllipticCurve = ec.SECP256R1()
-) -> ec.EllipticCurvePrivateKey:
-    """Restore a private key for supported curves (default P-256)."""
-    validate_curve(curve)
-    return ec.derive_private_key(private_value, curve)
-
-
-def field_for_curve(curve: ec.EllipticCurve) -> int:
-    """Return the SSS field modulus matching a supported ECDSA curve."""
-    validate_curve(curve)
-    return curve.group_order
+def int_to_private_key(private_value: int) -> ec.EllipticCurvePrivateKey:
+    """Restore a P-256 private key from its scalar."""
+    return ec.derive_private_key(private_value, CURVE)
 
 
 def public_key_to_fingerprint(
