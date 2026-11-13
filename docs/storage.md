@@ -129,14 +129,14 @@ import_public_key(
 | `path` | `str` or `PathLike[str]` | Path to the PEM public key, for example `public.pem`. |
 
 **Input constraints:** The file must contain a PEM-encoded EC public key on
-P-256 (`secp256r1`), P-384 (`secp384r1`), or P-521 (`secp521r1`).
+P-256 (`secp256r1`).
 
 **Returns:** An ECDSA public key object usable with `verify()` and
 `public_key_to_fingerprint()`. The curve and public coordinates are loaded from
 the file; the caller does not supply a curve argument.
 
 **Errors:** Raises `ValueError` for empty or malformed PEM, private-key PEM or
-an unsupported curve. Raises `TypeError` for a loaded public key that is not
+a curve other than P-256. Raises `TypeError` for a loaded public key that is not
 an EC key, or for an unsupported path type. Library `UnsupportedAlgorithm`
 errors and filesystem errors such as `FileNotFoundError`, `IsADirectoryError`
 and `PermissionError` propagate.
@@ -162,8 +162,7 @@ export_public_key(
 
 **Input constraints:** The destination must not exist and its parent directory
 must already exist. The argument must be an `ec.EllipticCurvePublicKey`.
-Export does not apply the supported-curve restriction used by
-`import_public_key()`.
+Export does not apply the P-256 restriction used by `import_public_key()`.
 
 **Returns:** `None`. Writes a PEM-encoded SubjectPublicKeyInfo public key,
 including curve information, with the `BEGIN PUBLIC KEY` header. The private
@@ -202,7 +201,7 @@ read_share(
 
 **Input constraints:** The file must contain one version 1 share JSON object
 encoded as UTF-8, at most `MAX_SHARE_JSON_BYTES = 4096` bytes long. The share's
-field must match the group order of P-256, P-384, or P-521.
+field must be the P-256 group order.
 
 **Returns:** A validated `Share` object returned by `deserialize_share()`.
 The file is opened in binary mode and read up to 4097 bytes, allowing files
@@ -215,8 +214,8 @@ metadata, or out-of-range share values. Unsupported path types raise
 and `PermissionError` propagate.
 
 **Security:** The file contains a plaintext share. Successful reading checks
-its structure and values; the caller must check its key ID and field against a
-trusted public key before using it for reconstruction.
+its structure and values, including the P-256 field; the caller must check its
+key ID against a trusted public key before using it for reconstruction.
 
 ### `export_share`
 
@@ -236,7 +235,7 @@ export_share(
 
 **Input constraints:** The destination must not exist and its parent directory
 must already exist. The share must satisfy the version 1 JSON contract,
-including supported field, coordinate ranges, and the 4096-byte encoded limit.
+including the P-256 field, coordinate ranges, and the 4096-byte encoded limit.
 
 **Returns:** `None`. Writes the bytes returned by `serialize_share()` unchanged.
 Validation and serialization happen before the destination is created.
@@ -268,7 +267,7 @@ python3 -m pytest client/tests -q
 | Test module | Contract covered |
 | --- | --- |
 | [test_documents.py](../client/tests/test_documents.py) | Empty files, arbitrary binary bytes, mixed line endings, and string/Path input. |
-| [test_public_key_storage.py](../client/tests/test_public_key_storage.py) | PEM identity on all supported curves, unsupported key rejection, validation before creation, existing-file and symlink protection, write/close cleanup, and preservation of the original error when cleanup fails. |
+| [test_public_key_storage.py](../client/tests/test_public_key_storage.py) | PEM identity for string and `Path` arguments, rejection of other curves and key types, validation before creation, existing-file and symlink protection, write/close cleanup, and preservation of the original error when cleanup fails. |
 | [test_signature_storage.py](../client/tests/test_signature_storage.py) | Exact DER byte round trips, malformed DER rejection, validation before creation, existing-file and symlink protection, write/close cleanup, and preservation of the original error when cleanup fails. |
 | [test_share_storage.py](../client/tests/test_share_storage.py) | Share round trips, POSIX owner-only permissions, existing-path protection, write/close cleanup, descriptor cleanup, preservation of the original error when cleanup fails, input validation, and bounded reads of oversized files. |
 | [test_demo_generation.py](../client/tests/test_demo_generation.py) | New and existing directories, owner-only parent directories, removal of created parent directories after failure, output collisions, repeated generation, cleanup of failed public-key/share exports, and preservation of directories created by another process. |
