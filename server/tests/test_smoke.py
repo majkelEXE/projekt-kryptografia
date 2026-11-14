@@ -128,6 +128,21 @@ def test_endpoint_is_a_placeholder(client, auth_header, method, path):
     assert response.status_code == 501
 
 
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"curve": "secp384r1"}, {"curve": "secp521r1"}, {"curve": "secp256k1"},
+        {"x": "1" * 65}, {"y": "1" * 65}, {"field": "f" * 65},
+    ],
+)
+def test_share_outside_p256_is_rejected(client, auth_header, change):
+    response = client.post(
+        "/sign-requests/1/approve", headers=auth_header, json={"share": SHARE | change}
+    )
+
+    assert response.status_code == 422
+
+
 def test_websocket_is_a_placeholder(client, auth_header):
     with pytest.raises(WebSocketDisconnect) as closed:
         with client.websocket_connect("/ws", headers=auth_header) as websocket:

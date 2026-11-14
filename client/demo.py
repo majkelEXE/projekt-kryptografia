@@ -8,7 +8,7 @@ from pathlib import Path
 from cryptography.exceptions import UnsupportedAlgorithm
 
 from common.crypto.keys import (
-    field_for_curve,
+    SSS_FIELD,
     generate_key_pair,
     int_to_private_key,
     private_key_to_value,
@@ -66,7 +66,7 @@ def _generate_key_file(output_directory: Path, threshold: int, share_count: int)
             secret=private_key_to_value(private_key),
             threshold=threshold,
             share_count=share_count,
-            field=field_for_curve(private_key.curve),
+            field=SSS_FIELD,
             key_id=public_key_to_fingerprint(public_key)
         )
         export_public_key(public_key_path, public_key)
@@ -103,20 +103,15 @@ def _sign_document(document_path: Path, public_key_path: Path, share_paths: list
 
     document = read_document(document_path)
     public_key = import_public_key(public_key_path)
-    # Compare the expected key ID and field with the shares to ensure they match the public key
     expected_key_id = public_key_to_fingerprint(public_key)
-    expected_field = field_for_curve(public_key.curve)
     shares = []
 
     try:
         for path in share_paths:
             shares.append(read_share(path))
-        if any(
-            share.key_id != expected_key_id or share.field != expected_field
-            for share in shares
-        ):
+        if any(share.key_id != expected_key_id for share in shares):
             raise ValueError("Shares do not match the supplied public key.")
-        restored_key = int_to_private_key(reconstruct_secret(shares), public_key.curve)
+        restored_key = int_to_private_key(reconstruct_secret(shares))
         try:
             validate_private_key(restored_key, public_key)  # validate the reconstructed key against the public key
             signature = sign(restored_key, document)
